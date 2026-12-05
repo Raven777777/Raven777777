@@ -1,16 +1,13 @@
-## Hi there 👋
+<h2> I'm Raven777777 or Cristina33 </h2>
+<p><em>Development Engineer
+</em></p>
 
-<!--
-**Raven777777/Raven777777** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
+<div align="left">
+<i>Let's Connect:</i><br>
+error
+</div>
 
-Here are some ideas to get you started:
-
-- 🔭 I’m currently working on ...
-- 🌱 I’m currently learning ...
-- 👯 I’m looking to collaborate on ...
-- 🤔 I’m looking for help with ...
-- 💬 Ask me about ...
-- 📫 How to reach me: ...
-- 😄 Pronouns: ...
-- ⚡ Fun fact: ...
--->
+**Languages and Tools:**
+<p align="left">
+  <img src="https://media3.giphy.com/media/kdFc8fubgS31b8DsVu/giphy.webp" width="50" alt=""><img src="https://media.giphy.com/media/SU2ic3wTfuC6JhD1lA/giphy.gif" width="50" alt=""><img src="https://media3.giphy.com/media/ln7z2eWriiQAllfVcn/200w.webp" width="50" alt=""><img src="https://i.giphy.com/media/LMt9638dO8dftAjtco/200.webp" width="50" alt=""><img src="https://i.giphy.com/media/eNAsjO55tPbgaor7ma/200w.webp" width="50" alt=""><img src="https://i.giphy.com/media/IdyAQJVN2kVPNUrojM/200.webp" width="50" alt="">
+</p>
