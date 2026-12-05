@@ -1,0 +1,817 @@
+/* ============================================================
+   Love4z — 主样式表
+   ============================================================ */
+
+html,
+body {
+    /* 消除默认边距，撑满视口 */
+    margin: 0;
+    padding: 0;
+    height: 100%;
+
+    /* 字体栈：日文用 FOTMatisProB，中文用微软雅黑，回退仿宋> 系统无衬线 */
+    font-family: "FOTMatisProB", "微软雅黑", "Microsoft YaHei", "仿宋", FangSong, "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    color-scheme: light dark;
+
+    /* 背景：从中心向外的径向渐变，模拟暗室氛围 */
+    background: radial-gradient(circle at center, #1a1a1a, #000);
+    color: #eee;
+
+    overflow: auto;
+}
+
+html.js,
+html.js body {
+    /* JS 翻页模式接管滚动；无 JS 时保留普通页面滚动。 */
+    overflow: hidden;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+:root {
+    --page-height: 100vh;
+    --font-display: "FOTMatisProB", "Microsoft YaHei", sans-serif;
+    --color-moon: #eee;
+    --color-aurora-2: #ff9999;
+    --dur-fast: 180ms;
+}
+
+@supports (height: 100dvh) {
+    :root {
+        --page-height: 100dvh;
+    }
+}
+
+/* ===== 引用 WOFF2 字体 ===== */
+@font-face {
+    font-family: 'FOTMatisProB';
+    src: url('./font/FOTMatisProB.woff2') format('woff2');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+    /* 仅对日文（假名 + 汉字 + 日文标点）生效 */
+    unicode-range: U+3040-309F, U+30A0-30FF, U+4E00-9FFF, U+3000-303F;
+}
+
+/* ============================================================
+   2. 排版基础
+   ============================================================ */
+
+/* <em> 用作粉色高亮强调 */
+em {
+    color: #ff9999;
+}
+
+/* 图片统一圆角 */
+img {
+    border-radius: 14px;
+    max-width: 100%;
+    height: auto;
+}
+
+
+/* ============================================================
+   3. 页面容器 — 全屏垂直滚动系统
+   原理：一个长容器 #pages，通过 transform: translateY()
+   在多个全屏 .screen 之间切换。transition 提供平滑过渡。
+   ============================================================ */
+
+/* 滚动包裹层：JS 控制 translateY 实现翻页 */
+#pages {
+    position: relative;
+    width: 100%;
+    transform: translateY(0);
+    /* cubic-bezier(.25, .8, .25, 1) 为 Material Design 标准缓出曲线 */
+    transition: transform 0.75s cubic-bezier(0.25, 0.8, 0.25, 1);
+    /* will-change 提示浏览器提前将 transform 提升到合成层 */
+    will-change: transform;
+}
+
+/* JS 翻页时固定舞台，避免 Tab 聚焦远处链接时浏览器滚动整个文档。 */
+html.js #pages {
+    position: fixed;
+    top: 0;
+    left: 0;
+}
+
+/* 每一“页” = 一个全屏 flex 居中容器 */
+.screen {
+    width: 100%;
+    min-height: var(--page-height);
+    display: flex;
+    justify-content: center;
+    align-items: safe center;
+}
+
+html.js .screen {
+    height: var(--page-height);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
+
+/* ============================================================
+   4. 页面内容排版
+   ============================================================ */
+
+.page-content {
+    text-align: center;
+    width: min(100%, 1100px);
+    padding: 2rem;
+    line-height: 1.8;
+}
+
+/* 大标题：霓虹闪烁 + 红色发光 */
+.page-content h1 {
+    font-size: 3.2rem;
+    margin-bottom: 0.3em;
+    color: #eee;
+    /* flicker 动画模拟霓虹灯管不规则闪灭 */
+    animation: flicker 2s infinite;
+    /* 双层 text-shadow 模拟霓虹光晕：内层亮红 + 外层暗红扩散 */
+    text-shadow:
+        0 0 10px #ff3333,
+        0 0 20px #ff0000;
+}
+
+.page-content p {
+    font-size: 1.3rem;
+    margin: 0.6rem 0;
+}
+
+
+/* ============================================================
+   5. 动画 — 关键帧定义
+   按功能分组：闪烁 / 心跳 / 轨道旋转 / 网格漂移 / CRT
+   ============================================================ */
+
+/* --- 5a. 霓虹闪烁 (flicker) ---
+   机理：在特定百分比瞬间降低 opacity，模拟灯管短暂熄灭。
+   选择不规则的关键帧位置（20%, 24%, 55%）以增加真实感。 */
+@keyframes flicker {
+
+    0%,
+    19%,
+    21%,
+    23%,
+    25%,
+    54%,
+    56%,
+    100% {
+        opacity: 1;
+    }
+
+    20%,
+    24%,
+    55% {
+        opacity: 0.3;
+    }
+}
+
+/* --- 5b. 心跳缩放 (heartbeat) ---
+   cubic-bezier(0.68, -0.55, 0.27, 1.55) 产生"弹跳"效果：
+   快速放大 → 回弹 → 二次放大 → 回弹，模拟心跳节奏 */
+@keyframes heartbeat {
+
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    15% {
+        transform: scale(1.1);
+    }
+
+    30% {
+        transform: scale(1);
+    }
+
+    45% {
+        transform: scale(1.1);
+    }
+
+    60% {
+        transform: scale(1);
+    }
+}
+
+/* --- 5c. 双轨环字 (orbit-a / orbit-b) ---
+   利用 CSS transform 链条实现圆形轨道：
+   rotate(θ) translateX(R) rotate(-θ) → 元素在半径R的圆上运行
+   orbit-b 使用 reverse 反向旋转 + 不同的半径和速度，形成双轨交错 */
+@keyframes orbit-a {
+    0% {
+        transform: translate(0, 0) rotate(0deg) translateX(320px) rotate(0deg);
+    }
+
+    100% {
+        transform: translate(0, 0) rotate(360deg) translateX(320px) rotate(-360deg);
+    }
+}
+
+@keyframes orbit-b {
+    0% {
+        transform: rotate(0deg) translateX(380px) rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(-360deg) translateX(380px) rotate(360deg);
+    }
+}
+
+/* --- 5d. 背景网格漂移 (drift) ---
+   40px 方格背景连续平移，营造"数字空间"纵深移动感 */
+@keyframes drift {
+    from {
+        transform: translate(0, 0);
+    }
+
+    to {
+        transform: translate(40px, 40px);
+    }
+}
+
+/* --- 5e. （已移除）CRT 闪烁 crt-flicker：靠 body::after 的 backdrop-filter 才可见，随全屏模糊一起删 --- */
+
+/* --- 5f. 噪点抖动 (noiseMove) ---
+   1-2px 的随机位移，让噪点纹理"活着" */
+@keyframes noiseMove {
+    0% {
+        transform: translate(0, 0);
+    }
+
+    50% {
+        transform: translate(1px, -1px);
+    }
+
+    100% {
+        transform: translate(-1px, 1px);
+    }
+}
+
+/* --- 5g. Matrix 雨滴下落 (fall) ---
+   从顶部(-20px)落到视口外(110vh) */
+@keyframes fall {
+    to {
+        transform: translateY(110vh);
+    }
+}
+
+/* --- 5h. 滚动指示器呼吸 (pulse) --- */
+@keyframes pulse {
+
+    0%,
+    100% {
+        opacity: 0.7;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1.05);
+    }
+}
+
+/* --- 5i. 翻页弹性动画 (rubberBand) ---
+   来自 Animate.css 的经典橡皮筋效果：
+   横向拉伸→纵向拉伸→微调→回正，模拟物理弹性 */
+@keyframes rubberBand {
+    from {
+        transform: scale3d(1, 1, 1);
+    }
+
+    30% {
+        transform: scale3d(1.25, 0.75, 1);
+    }
+
+    40% {
+        transform: scale3d(0.75, 1.25, 1);
+    }
+
+    50% {
+        transform: scale3d(1.15, 0.85, 1);
+    }
+
+    65% {
+        transform: scale3d(0.95, 1.05, 1);
+    }
+
+    75% {
+        transform: scale3d(1.05, 0.95, 1);
+    }
+
+    to {
+        transform: scale3d(1, 1, 1);
+    }
+}
+
+/* 翻页时由 JS 动态添加到当前 .screen 上 */
+.screen.rubberBand {
+    animation: rubberBand 1s ease-in-out;
+}
+
+/* --- 5j. 计时器换字弹跳 (digit-pop) ---
+   数字变化的瞬间像素小人轻轻顶一下，模拟翻牌手感。
+   用 top 而不是 transform：transform 动画会被合成器整层位图重采样，
+   像素画在动画期间发糊、结束瞬间又被重新栅格化变清晰，视觉上会跳一下。
+   top 每帧重绘，硬边始终一致。 */
+@keyframes digit-pop {
+    0% {
+        top: 0;
+    }
+
+    35% {
+        top: -6px;
+    }
+
+    100% {
+        top: 0;
+    }
+}
+
+
+/* ============================================================
+   6. 视觉特效层（从底层到顶层排列）
+   所有特效均 pointer-events: none，不干扰交互
+   ============================================================ */
+
+/* --- 6a. 背景网格 ---
+   两层 linear-gradient 交叉形成 40×40 方格矩阵 */
+.grid {
+    position: fixed;
+    inset: 0;
+    background-image:
+        linear-gradient(#8e47ff 3px, transparent 3px),
+        linear-gradient(90deg, #9054b3 3px, transparent 3px);
+    background-size: 40px 40px;
+    animation: drift 15s linear infinite;
+    opacity: 0.15;
+    pointer-events: none;
+}
+
+/* --- 6b. Matrix 数字雨 ---
+   WebGPU 模式：整屏 <canvas>，字符走实例化绘制；
+   不支持 WebGPU 时降级为 JS 生成的 <span> + CSS 动画 */
+.rain {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+/* 降级模式的雨滴：随机水平位置 + 大小 + 速度 */
+.rain span {
+    position: absolute;
+    top: -20px;
+    color: #0f0;
+    opacity: 0.8;
+    font-family: monospace;
+    animation: fall linear infinite;
+    white-space: pre;
+}
+
+/* --- 6c. 噪点纹理层 ---
+   使用极小 base64 PNG 平铺，配合 noiseMove 抖动 */
+#noise {
+    position: fixed;
+    inset: 0;
+    opacity: 0.1;
+    pointer-events: none;
+    animation: noiseMove 0.2s infinite;
+    /* 1×1 像素半透明 PNG → 浏览器拉伸为全屏噪点纹理 */
+    background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAABlBMVEUAAP8AAABa4Jr2AAAAAXRSTlMAQObYZgAAAApJREFUCNdjYAAAAAIAAeIhvDMAAAAASUVORK5CYII=');
+}
+
+/* --- 6d. CRT 扫描线（body::before）---
+   repeating-linear-gradient 每 3px 加一条暗线，模拟隔行扫描 */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    pointer-events: none;
+    background: repeating-linear-gradient(transparent,
+            transparent 2px,
+            rgba(0, 0, 0, 0.06) 3px);
+}
+
+/* --- 6e. （已移除）body::after 全屏 backdrop-filter blur ---
+   它会强制每帧对整屏 backdrop（含 WebGPU canvas）重做一次模糊采样，是全页最贵的合成步骤。 */
+
+
+/* ============================================================
+   7. 特殊页面样式
+   ============================================================ */
+
+/* --- 7a. S2 爱情宣言页 — 双轨环字 + 心跳 --- */
+
+.screen-love {
+    position: relative;
+}
+
+/* Clip decoration separately so its orbit never creates a content scrollbar. */
+.love-orbits {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* 心跳标题：四层 text-shadow 叠加产生炽热发光，配合 heartbeat 缩放 */
+.screen-love h1 {
+    text-shadow:
+        0 0 10px hsla(345, 85%, 62%, 0.5),
+        0 0 20px hsla(345, 85%, 62%, 0.5),
+        0 0 30px hsla(355, 75%, 50%, 0.5),
+        0 0 40px hsla(355, 75%, 50%, 0.5);
+    animation: heartbeat 1.2s cubic-bezier(0.68, -0.55, 0.27, 1.55) infinite;
+}
+
+/* 外轨（大半径 320px）："郑舒桐是我老婆" 循环 */
+.love-orbits::before {
+    content: "❤ 郑舒桐 ❤ 是我老婆 ❤ 郑舒桐 ❤ 是我老婆 ❤";
+    position: absolute;
+    white-space: nowrap;
+    font-size: 1.1rem;
+    letter-spacing: 0.35em;
+    color: hsl(355, 75%, 50%);
+    opacity: 0.35;
+    pointer-events: none;
+    animation: orbit-a 14s linear infinite;
+}
+
+/* 内轨（大半径 380px，反向）："三三水最可爱" 循环 */
+.love-orbits::after {
+    content: "❤ 三三水 ❤ 最可爱 ❤ 三三水 ❤ 最可爱 ❤";
+    position: absolute;
+    white-space: nowrap;
+    font-size: 0.9rem;
+    letter-spacing: 0.25em;
+    color: hsl(345, 85%, 62%);
+    opacity: 0.25;
+    pointer-events: none;
+    animation: orbit-b 11s linear infinite reverse;
+}
+
+
+/* --- 7b. S5 爱好页 — 词云轨道系统 ---
+   每个 <span> 以不同半径 (--r) 和速度 (--speed) 在环形轨道上运行。
+   距离圆心越远 (--orbit 越大) 的文字越模糊 + 越透明，形成景深感。
+   hover 时暂停动画 + 极光色高亮，模拟"选中"交互。 */
+
+.word-cloud {
+    position: relative;
+    width: 100%;
+    height: 280px;
+    margin: 1.5rem auto;
+    display: grid;
+    place-items: center;
+}
+
+.word-cloud span {
+    position: absolute;
+    font-family: var(--font-display);
+    font-size: clamp(0.9rem, 1.6vw, 1.3rem);
+    color: var(--color-moon);
+    white-space: nowrap;
+
+    /* 轨道动画：--r 控制半径，--speed 控制周期，--orbit 控制先后 */
+    animation: orbit-word var(--speed, 15s) linear infinite;
+    animation-delay: calc(var(--orbit, 0) * -1.8s);
+
+    /* 远景变淡：轨道编号越大，越透明 */
+    opacity: calc(0.95 - var(--orbit, 0) * 0.025);
+
+    transition: color var(--dur-fast), text-shadow var(--dur-fast);
+}
+
+.word-cloud span:hover {
+    color: var(--color-aurora-2);
+    text-shadow: 0 0 20px var(--color-aurora-2);
+    animation-play-state: paused;
+    z-index: 10;
+}
+
+/* --- 7c. S4 恋爱计时器 — rule34 数字小人 ---
+   每个数字位是一个空 <span>，背景图指向 src/rule34/<数字>.gif。
+   高度用 clamp 随视口缩放，宽高比锁死 45:100，换图不会撑动布局。 */
+
+.love-clock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.4rem 1.1rem;
+    margin: 1.2rem auto 0.4rem;
+    /* 与 h1 同款的红色霓虹光晕，整组只加一层 */
+    filter: drop-shadow(0 0 8px rgba(255, 40, 60, 0.45));
+}
+
+/* 一组 = 若干数字位 + 单位标签 */
+.clock-unit {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.35rem;
+}
+
+.clock-digits {
+    display: flex;
+    gap: 0.15em;
+}
+
+.clock-digit {
+    display: block;
+    /* 宽屏基准尺寸（窄屏由下方 800px 断点覆盖） */
+    height: clamp(87px, 18vh, 162px);
+    aspect-ratio: 45 / 100;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    /* 像素画放大保持硬边，不插值糊成一片 */
+    image-rendering: pixelated;
+    /* digit-pop 用 top 位移，需要可定位；不影响同级布局 */
+    position: relative;
+}
+
+/* 仅由 JS 在数字真的变化时添加 */
+.clock-digit.is-changed {
+    animation: digit-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.clock-unit-label {
+    padding-bottom: 0.2em;
+    font-size: 1.5rem;
+    letter-spacing: 0.12em;
+    color: hsl(345, 85%, 62%);
+    text-shadow: 0 0 10px hsl(345, 85%, 62%);
+}
+
+/* 起始时间说明：比正文小一号并弱化，不抢计时器的视觉重心 */
+.page-content .love-clock-since {
+    margin-top: 0.2rem;
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+    color: rgba(238, 238, 238, 0.55);
+}
+
+
+/* 词云轨道关键帧：与 orbit-a/orbit-b 原理相同，但参数由 CSS 变量动态控制 */
+@keyframes orbit-word {
+    0% {
+        transform: translate(-50%, -50%) rotate(0deg) translateX(var(--r, 150px)) rotate(0deg);
+    }
+
+    100% {
+        transform: translate(-50%, -50%) rotate(360deg) translateX(var(--r, 150px)) rotate(-360deg);
+    }
+}
+
+
+/* ============================================================
+   8. UI 交互元素
+   ============================================================ */
+
+/* --- 8a. Ghost 幽灵错误提示 ---
+   随机位置、随机文本的系统错误风格消息。
+   JS 控制 top/left 位置和文本切换，CSS transition 实现淡入淡出。 */
+#ghost {
+    position: fixed;
+    font-family: monospace;
+    color: #ff4444;
+    font-size: 2.2rem;
+    text-shadow: 0 0 8px #ff0000;
+    pointer-events: none;
+    /* JS 通过设置 opacity: 0/1 触发此过渡 */
+    transition: opacity 0.5s;
+    z-index: 5;
+    max-width: min(90vw, 700px);
+    overflow-wrap: anywhere;
+}
+
+/* --- 8b. 滚动指示器 ---
+   固定在右下角的绿色提示文字，"SCROLL UP" / "SCROLL DOWN" */
+#scroll-indicator {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    color: #0f0;
+    font-family: monospace;
+    font-size: 1rem;
+    animation: pulse 2s infinite;
+    opacity: 0.7;
+    text-shadow: 0 0 5px #0f0;
+    z-index: 10;
+}
+
+/* --- 8c. 读屏专用文本 ---
+   计时器的数字是图片，读屏只能靠这段隐藏文字拿到完整读数 */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+
+/* 响应式布局与移动端特效降级 */
+.no-js-message {
+    position: fixed;
+    top: 0.75rem;
+    left: 50%;
+    z-index: 20;
+    margin: 0;
+    padding: 0.4rem 0.75rem;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.75);
+    color: #ccc;
+    font: 0.8rem monospace;
+    text-align: center;
+}
+
+@media (max-width: 799px) {
+    .page-content {
+        padding: 1.25rem;
+    }
+
+    .page-content h1 {
+        font-size: clamp(1.8rem, 8vw, 3.2rem);
+    }
+
+    .page-content p {
+        font-size: 1rem;
+    }
+
+    .word-cloud {
+        transform: scale(0.7);
+        margin: -2rem auto;
+    }
+
+    .grid {
+        animation: none;
+        opacity: 0.08;
+    }
+
+    .rain,
+    #noise {
+        display: none;
+    }
+
+    body::before {
+        background: none;
+    }
+
+    #ghost {
+        font-size: clamp(1rem, 4vw, 2.2rem);
+    }
+
+    #scroll-indicator {
+        right: 10px;
+        bottom: 10px;
+        font-size: 0.75rem;
+    }
+
+    /* 窄屏：数字小人整体缩小，读数尽量挤在一行内 */
+    .clock-digit {
+        height: clamp(42px, 12.5vw, 72px);
+    }
+
+    .love-clock {
+        gap: 0.3rem 0.45rem;
+    }
+
+    .clock-unit {
+        gap: 0.2rem;
+    }
+
+    .clock-unit-label {
+        font-size: 0.8rem;
+        letter-spacing: 0.04em;
+    }
+
+}
+
+/* ============================================================
+   10. 打字机效果
+   ============================================================ */
+.typerr {
+    --typerr-accent: #d4a56a;
+    /* 乱码和光标颜色 */
+    display: inline-block;
+    opacity: 1;
+    transition: opacity 0.15s ease;
+}
+
+/* 无 JS（或脚本还没跑）时只显示第一句；其余句子由打字机从 DOM 里读，
+   不需要同时显示成一大块。 */
+.typerr [data-phrase] + [data-phrase] {
+    display: none;
+}
+
+/* 保证动画期间字符可以重叠定位 */
+.typerr .char-wrap {
+    position: relative;
+    display: inline-block;
+    letter-spacing: 1px;
+}
+
+/* 最终真实文本：初始隐藏，闪烁后显现 */
+.typerr .char-wrap .final {
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+
+.typerr .char-wrap .final.revealed {
+    opacity: 1;
+}
+
+/* 乱码文本 */
+.typerr .char-wrap .scramble {
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: var(--typerr-accent);
+    opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    .grid,
+    .rain,
+    #noise,
+    #scroll-indicator {
+        animation: none !important;
+    }
+
+    .rain,
+    #ghost {
+        display: none;
+    }
+
+    .word-cloud {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 1rem;
+        height: auto;
+        margin: 1.5rem auto;
+        transform: none;
+    }
+
+    .word-cloud span {
+        position: static;
+        animation: none;
+        transform: none;
+    }
+
+    .love-clock {
+        filter: none;
+    }
+
+    .clock-digit {
+        height: auto;
+        aspect-ratio: auto;
+        background-image: none !important;
+        font: 2.5rem monospace;
+    }
+
+    .clock-digit::before {
+        content: attr(data-digit);
+    }
+
+    .typerr .char-wrap .scramble {
+        display: none !important;
+    }
+
+    .typerr .char-wrap .final {
+        opacity: 1 !important;
+        transition: none !important;
+    }
+
+    .typerr {
+        transition: none !important;
+    }
+}
+
+/* ==================== TYPERR EFFECT END ==================== */
