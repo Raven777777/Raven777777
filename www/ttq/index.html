@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebGPU ASCII Donut</title>
+<style>
+  :root { --ink: #9fe8c4; --glow: rgba(80,255,190,.35); --dim: #6f8a84; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden; background: #05060a;
+    display: flex; justify-content: center; align-items: center; gap: 2.5vw;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  }
+
+  /* 左栏: 尺寸由 JS 按 dpr 对齐到整格 (见 resize), 所以这里只管发光。
+     flex:none 很要紧 —— 被压扁就会把 1:2 的字符格抻变形。 */
+  #field { display: block; flex: none; filter: drop-shadow(0 0 6px var(--glow)); }
+
+  /* 右栏: 字号只跟视口走。min() 里任何一项变小都只会让行数变少, 不会溢出;
+     真要溢出还有 fitDoc() 兜底。 */
+  #doc {
+    flex: 0 1 33vw; overflow: hidden; color: var(--dim);
+    font-size: min(1.62vh, 1.12vw); line-height: 1.5;
+    border-left: 1px solid rgba(159,232,196,.12); padding-left: 1.4em;
+  }
+  #doc h1 { margin: 0; font-size: 1.55em; font-weight: 600; color: var(--ink);
+            letter-spacing: .02em; text-shadow: 0 0 12px var(--glow); }
+  #doc .sub { margin: .25em 0 0; font-size: .88em; color: #3f5a55; letter-spacing: .05em; }
+  #doc h2 { margin: .95em 0 .2em; font-size: 1em; font-weight: 600; color: #4fe0a8; }
+  #doc p { margin: 0 0 .35em; }
+  #doc .eq { padding-left: 1em; color: var(--ink); }
+  #doc b { font-weight: 400; }
+  #doc code { color: #7fd8b8; }
+
+  #err { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+         color: #8a8f98; background: rgba(5,6,10,.92); border: 1px solid rgba(255,212,121,.2);
+         border-radius: 6px; padding: 16px 20px; max-width: 60ch;
+         font: 13px/1.7 ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="field"></canvas>
+
+<aside id="doc">
+  <h1>WebGPU ASCII 甜甜圈</h1>
+  <p class="sub">逐格求交 · SDF 球体追踪 · GPU 字形量化 · 零回读</p>
+
+  <h2>1 曲面</h2>
+  <p>圆环面以符号距离函数隐式给出，d &gt; 0 在体外，d = 0 即曲面：</p>
+  <p class="eq">d(<b>p</b>) = ‖(‖<b>p</b><sub>xz</sub>‖ − R, <b>p</b><sub>y</sub>)‖ − r</p>
+
+  <h2>2 求交</h2>
+  <p>每个字符格发一条射线 <b>p</b> = <b>o</b> + t<b>d</b>，按 d(<b>p</b>) 前进。<br>因 ‖∇d‖ ≤ 1，步长安全、不会穿面；&lt; 3×10⁻³ 判为命中，<br>上限 128 步，命中前先用半径 R + r 的包围球剃掉空射线。</p>
+
+  <h2>3 法向与光</h2>
+  <p>外法向取解析梯度。<br>旋转 <b>R</b> = Spin · Pose 施加在物体上，<br>法向须正变换回世界空间，光才不会随物体转动：</p>
+  <p class="eq">b = 0.85·max(<b>L</b>·<b>n</b>, 0) + 0.12 + 0.35·(<b>r</b>·<b>v</b>)²⁴</p>
+
+  <h2>4 量化</h2>
+  <p>环境光抬高了下限，所以先减 0.12 再把亮度铺满 [0, 1]，<br>线性落到 12 级字形表<code>.,-~:;=!*#$@</code>；未命中写 255，即空白。</p>
+
+  <h2>5 管线</h2>
+  <p>compute 把字形索引写进 <code>r32uint</code> 存储纹理；<br>render pass 用一个全屏三角形读取、再采样字形图集直接渲染。<br>全程不回读，CPU 每帧只提交不等 GPU——渲染队列不阻塞。</p>
+
+</aside>
+
+<script type="module">
+/* ============================== 1 · 参数 ==============================
+   直接改这里，刷新即可。
+   注意: 甜甜圈绕 Y 轴对称, 单独调 spin[1] / pose[1] 画面完全不变。
+   姿态先施加、自转后施加 (R = Spin · Pose), 所以改姿态会连带改变翻滚相位。
+===================================================================== */
+const COLS = 64, ROWS = 32;             // 字符格数 (经典 64x32)
+const CHARS = ".,-~:;=!*#$@";           // 暗 -> 亮, 12 级
+const PARAMS = {
+  pose: [45, 0, 0],                     // 初始姿态 [X, Y, Z], 度
+  spin: [0, 0.33, 0],                   // 自转速率 [X, Y, Z], 弧度/秒
+  fov: 66,                              // 垂直视场角, 度
+};
+const TAN_HALF_FOV = Math.tan((PARAMS.fov * Math.PI) / 360);   // 内联进 shader, 不走 uniform
+
+/* ========================= 2 · 文档自适应 / 布局 =========================
+   fitDoc: 字号本身已由 min(vh, vw) 缩放, 这一步只是兜底 —— 换系统、换字体
+   度量变了也不会撑出滚动条。放在 WebGPU 之前, GPU 挂了文档也照样排好。
+   relayout: WebGPU 就绪后接管画布重建。
+===================================================================== */
+const doc = document.getElementById("doc");
+function fitDoc() {
+  doc.style.fontSize = "";
+  let fs = parseFloat(getComputedStyle(doc).fontSize);
+  const budget = innerHeight * 0.93;
+  while (doc.scrollHeight > budget && fs > 6) { fs -= 0.4; doc.style.fontSize = fs + "px"; }
+}
+function err(msg) {                       // 所有报错都走这里: 浮层提示, 不动文档
+  console.error(msg);
+  let box = document.getElementById("err");
+  if (!box) { box = document.createElement("pre"); box.id = "err"; document.body.append(box); }
+  box.textContent = msg;
+}
+let relayout = () => {};                  // 重建画布/图集, 由第 5 节赋实际函数
+let queued = 0;
+addEventListener("resize", () => {
+  if (queued) return;
+  queued = requestAnimationFrame(() => { queued = 0; relayout(); fitDoc(); });
+});
+fitDoc();
+
+/* ================================ 3 · WGSL ================================
+   两个 entry: shade(compute) 逐格求交写字形索引, draw(render) 把图集贴出来。
+======================================================================== */
+const WGSL = /* wgsl */ `
+struct U {
+  t: f32, kx: f32, ky: f32, kz: f32,     // 时间, 各轴自转速率
+  px: f32, py: f32, pz: f32, pad: f32,   // 初始姿态 (弧度)。全是标量成员, 不会有 vec3 对齐陷阱
+};
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var cells: texture_storage_2d<r32uint, write>;
+
+@group(1) @binding(0) var cellTex: texture_2d<u32>;
+@group(1) @binding(1) var atlas: texture_2d<f32>;
+@group(1) @binding(2) var samp: sampler;
+
+const R = 1.0;              // 大圆半径
+const r = 0.42;             // 小圆半径
+const BOUND = R + r;        // 包围球半径
+const AMBIENT = 0.12;       // 环境光下限, 量化前要减掉
+const EPS = 0.003;          // 命中判据 (绝对量, 因为模型尺寸固定)
+const STEPS = 128;          // 步数上限; 命中或走出包围球就 break, 用不满
+const COL_HW = 2.0;         // 字符格 高:宽 = 2 (只是显示比例, 与字体无关)
+const INK = vec3<f32>(0.624, 0.910, 0.769);
+const GLYPHS = ${CHARS.length}u;   // 12
+const BLANK = 255u;
+const W: u32 = ${COLS}u;
+const H: u32 = ${ROWS}u;
+const TAN_FOV: f32 = ${TAN_HALF_FOV};
+
+fn put(cell: vec2<u32>, g: u32) {
+  textureStore(cells, vec2<i32>(cell), vec4<u32>(g, 0u, 0u, 0u));
+}
+
+// 甜甜圈的 SDF: 到"圆心在半径 R 的圆上、半径 r 的管"的距离
+fn sdf(p: vec3<f32>) -> f32 {
+  return length(vec2<f32>(length(p.xz) - R, p.y)) - r;
+}
+
+fn rotAxis(p: vec3<f32>, axis: u32, a: f32) -> vec3<f32> {
+  let c = cos(a); let s = sin(a);
+  if (axis == 0u) { return vec3<f32>(p.x, c * p.y - s * p.z, s * p.y + c * p.z); }
+  if (axis == 1u) { return vec3<f32>(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }
+  return vec3<f32>(c * p.x - s * p.y, s * p.x + c * p.y, p.z);
+}
+
+// 物体 -> 世界: 先摆姿态, 再自转
+fn fwd(p: vec3<f32>) -> vec3<f32> {
+  var q = rotAxis(p, 0u, u.px);
+  q = rotAxis(q, 1u, u.py);
+  q = rotAxis(q, 2u, u.pz);
+  q = rotAxis(q, 0u, u.t * u.kx);
+  q = rotAxis(q, 1u, u.t * u.ky);
+  q = rotAxis(q, 2u, u.t * u.kz);
+  return q;
+}
+
+// 世界 -> 物体: fwd 的逆 (顺序反转 + 角度取负)
+fn inv(p: vec3<f32>) -> vec3<f32> {
+  var q = rotAxis(p, 2u, -u.t * u.kz);
+  q = rotAxis(q, 1u, -u.t * u.ky);
+  q = rotAxis(q, 0u, -u.t * u.kx);
+  q = rotAxis(q, 2u, -u.pz);
+  q = rotAxis(q, 1u, -u.py);
+  q = rotAxis(q, 0u, -u.px);
+  return q;
+}
+
+// 解析法向: 圆环面的梯度有闭式解, 比 6 次中心差分省算力, 掠射处也不会抖。
+// d = |q| - r, q = (ρ - R, p.y), ρ = |p.xz|;  ∇d ∝ (p.x(ρ-R)/ρ, p.y, p.z(ρ-R)/ρ)
+fn nrm(p: vec3<f32>) -> vec3<f32> {
+  let rho = length(p.xz);
+  let k = (rho - R) / rho;          // ρ = 0 不在面上 (R > r), 不会除零
+  return normalize(vec3<f32>(p.x * k, p.y, p.z * k));
+}
+
+@compute @workgroup_size(8, 8)
+fn shade(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= W || gid.y >= H) { return; }
+
+  // 透视相机: 像平面在 z = 1, 半高 tan(fov/2), 半宽再乘世界宽高比 W : 2H (= 1:1)。
+  // 纹理第 0 行是画面顶行, 故图像 y 向下、世界 y 向上。
+  let uv = (vec2<f32>(gid.xy) + 0.5) / vec2<f32>(f32(W), f32(H));
+  let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+  let aspect = f32(W) / (f32(H) * COL_HW);
+  let rdw = normalize(vec3<f32>(ndc.x * aspect * TAN_FOV, ndc.y * TAN_FOV, 1.0));  // 世界空间, 光照要用
+  let cam = vec3<f32>(0.0, 0.0, -3.2);
+  let rd = inv(rdw);                                             // 射线转进物体空间 = 旋转物体
+  let ro = inv(cam);
+
+  // 包围球 early-out: 打不到球 / 球在背后, 直接空白
+  let mid = dot(ro, rd);
+  let disc = mid * mid - (dot(ro, ro) - BOUND * BOUND);
+  if (disc < 0.0) { put(gid.xy, BLANK); return; }
+  let sq = sqrt(disc);
+  let tExit = sq - mid;                                          // 出了球还没命中就没戏
+  if (tExit < 0.0) { put(gid.xy, BLANK); return; }
+  var t = max(-mid - sq, 0.0);
+
+  var hit = false;
+  for (var i = 0; i < STEPS; i = i + 1) {
+    let d = sdf(ro + rd * t);
+    if (d < EPS) { hit = true; break; }
+    t = t + d;
+    if (t > tExit) { break; }
+  }
+  if (!hit) { put(gid.xy, BLANK); return; }
+
+  let n = fwd(nrm(ro + rd * t));                     // 法向转回世界空间, 让光固定不动
+  let L = normalize(vec3<f32>(-0.45, 0.75, -0.5));   // 左上前方的平行光
+  let diff = max(dot(n, L), 0.0);
+  let spec = pow(max(dot(reflect(-L, n), -rdw), 0.0), 24.0);
+  let lum = clamp(diff * 0.85 + AMBIENT + spec * 0.35, 0.0, 1.0);
+  let q = u32((lum - AMBIENT) / (1.0 - AMBIENT) * f32(GLYPHS));  // 铺满 12 级, 最暗的 '.' 也用得上
+  put(gid.xy, min(q, GLYPHS - 1u));
+}
+
+struct VOut { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
+
+// 一个盖住裁剪空间的三角形, 不需要顶点缓冲
+@vertex
+fn quad(@builtin(vertex_index) vi: u32) -> VOut {
+  var p = array<vec2<f32>, 3>(vec2<f32>(-1.0, -3.0), vec2<f32>(-1.0, 1.0), vec2<f32>(3.0, 1.0));
+  let xy = p[vi];
+  var o: VOut;
+  o.pos = vec4<f32>(xy, 0.0, 1.0);
+  o.uv = vec2<f32>(xy.x * 0.5 + 0.5, 0.5 - xy.y * 0.5);   // (0,0) 在左上
+  return o;
+}
+
+@fragment
+fn draw(i: VOut) -> @location(0) vec4<f32> {
+  let grid = i.uv * vec2<f32>(f32(W), f32(H));            // 以格为单位
+  let cell = clamp(vec2<i32>(floor(grid)), vec2<i32>(0), vec2<i32>(i32(W) - 1, i32(H) - 1));
+  let g = textureLoad(cellTex, cell, 0).x;
+  if (g >= GLYPHS) { return vec4<f32>(0.0); }             // 空白格
+  let local = grid - vec2<f32>(cell);                     // 格内 [0,1)
+  let a = textureSampleLevel(atlas, samp, vec2<f32>((f32(g) + local.x) / f32(GLYPHS), local.y), 0.0).a;
+  return vec4<f32>(INK * a, a);                           // 预乘 alpha
+}
+`;
+
+/* ================================ 4 · 设备 ================================ */
+if (!navigator.gpu) { err("这个浏览器没有 WebGPU。用 Chrome / Edge 111+，或 Firefox 141+ / Safari 26+。"); throw new Error("no webgpu"); }
+const adapter = await navigator.gpu.requestAdapter();
+if (!adapter) { err("拿不到 WebGPU adapter（显卡驱动被禁用？）"); throw new Error("no adapter"); }
+const device = await adapter.requestDevice();
+device.addEventListener("uncapturederror", (e) => err("WebGPU 错误: " + e.error.message));
+
+const module = device.createShaderModule({ code: WGSL });
+const info = await module.getCompilationInfo();
+const bad = info.messages.filter(m => m.type === "error");
+if (bad.length) { err("WGSL 编译失败:\n" + bad.map(m => `${m.lineNum}:${m.columnNum} ${m.message}`).join("\n")); throw new Error("bad wgsl"); }
+
+const FORMAT = navigator.gpu.getPreferredCanvasFormat();
+const canvas = document.getElementById("field");
+const ctx = canvas.getContext("webgpu");
+ctx.configure({ device, format: FORMAT, alphaMode: "premultiplied" });
+
+const computePipe = device.createComputePipeline({ layout: "auto", compute: { module, entryPoint: "shade" } });
+const renderPipe = device.createRenderPipeline({
+  layout: "auto",
+  vertex: { module, entryPoint: "quad" },
+  fragment: { module, entryPoint: "draw", targets: [{ format: FORMAT }] },
+  primitive: { topology: "triangle-list" },
+});
+
+const cellsTex = device.createTexture({
+  size: [COLS, ROWS], format: "r32uint",
+  usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+});
+const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+const DPR = Math.min(window.devicePixelRatio || 1, 2);      // 3x 屏没必要
+const ubo = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+const uni = new Float32Array([
+  0, PARAMS.spin[0], PARAMS.spin[1], PARAMS.spin[2],
+  ...PARAMS.pose.map(d => d * Math.PI / 180), 0,
+]);
+
+let atlasTex, bindCompute, bindRender, cellW = 0;
+
+/* ========================= 5 · 尺寸 / 字形图集 =========================
+   格子必须落成整数像素, 否则每格之间会有缝、字也会花。所以:
+   先在 CSS 像素里定一个正方形边长, 再向下取整到每格宽 cellW 个设备像素。
+   图集随格子一起重建, 一个格子一张, 排成一行。
+=================================================================== */
+function buildAtlas(cw, ch) {
+  const src = document.createElement("canvas");
+  src.width = CHARS.length * cw; src.height = ch;
+  const g = src.getContext("2d");
+  const font = (px) => `${px}px ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace`;
+  let size = Math.max(6, Math.round(cw * 1.55));           // 等宽字体 advance≈0.6em, 大致铺满格宽
+  g.font = font(size);
+  const adv = g.measureText("M").width;                    // 换字体也可能变宽, 宽了就缩小以免串格
+  if (adv > cw) { size = Math.max(6, Math.round(size * cw / adv)); g.font = font(size); }
+  g.textAlign = "center";
+  g.textBaseline = "alphabetic";
+  g.fillStyle = "#fff";
+  for (let i = 0; i < CHARS.length; i++) g.fillText(CHARS[i], (i + 0.5) * cw, ch * 0.5 + size * 0.35);
+
+  atlasTex?.destroy();
+  atlasTex = device.createTexture({
+    size: [src.width, src.height], format: "rgba8unorm",
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  device.queue.copyExternalImageToTexture({ source: src }, { texture: atlasTex }, [src.width, src.height]);
+}
+
+function bindGroups() {
+  bindCompute = device.createBindGroup({
+    layout: computePipe.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: ubo } }, { binding: 1, resource: cellsTex.createView() }],
+  });
+  bindRender = device.createBindGroup({
+    layout: renderPipe.getBindGroupLayout(1),
+    entries: [
+      { binding: 0, resource: cellsTex.createView() },
+      { binding: 1, resource: atlasTex.createView() },
+      { binding: 2, resource: sampler },
+    ],
+  });
+}
+
+function resize() {
+  const side = Math.min(innerHeight * 0.88, innerWidth * 0.48);   // CSS 像素, 正方形
+  const cw = Math.max(3, Math.floor((side * DPR) / COLS));        // 每格宽 (设备像素), 高 = 2cw
+  if (cw === cellW) return;
+  cellW = cw;
+  canvas.width = COLS * cw;
+  canvas.height = ROWS * 2 * cw;
+  canvas.style.width = canvas.style.height = (canvas.width / DPR) + "px";
+  buildAtlas(cw, 2 * cw);
+  bindGroups();
+}
+relayout = resize;
+
+/* =============================== 6 · 主循环 ===============================
+   提交完就返回, 没有 await —— 没有回读, CPU 和 GPU 自然重叠。
+======================================================================== */
+let sim = 0, last = performance.now();
+function frame(now) {
+  sim += Math.min((now - last) / 1000, 0.1);   // 切回前台时别跳一大步
+  last = now;
+  uni[0] = sim;
+  device.queue.writeBuffer(ubo, 0, uni);
+
+  const enc = device.createCommandEncoder();
+  const pass = enc.beginComputePass();
+  pass.setPipeline(computePipe);
+  pass.setBindGroup(0, bindCompute);
+  pass.dispatchWorkgroups(Math.ceil(COLS / 8), Math.ceil(ROWS / 8));
+  pass.end();
+
+  const view = ctx.getCurrentTexture().createView();
+  const rp = enc.beginRenderPass({
+    colorAttachments: [{ view, loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } }],
+  });
+  rp.setPipeline(renderPipe);
+  rp.setBindGroup(1, bindRender);
+  rp.draw(3);
+  rp.end();
+  device.queue.submit([enc.finish()]);
+
+  requestAnimationFrame(frame);
+}
+
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

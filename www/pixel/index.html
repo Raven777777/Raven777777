@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="antialiased">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>PixelTool Study</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="_astro/style.css">
+<style>
+  astro-island, astro-slot, astro-static-slot { display: contents; }
+  html, body {
+    height: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    box-sizing: border-box;
+    background: #0a0a14;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  #pixel-workspace {
+    width: 80%;
+    height: 90vh;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+  }
+  /* 当窗口太小时，使用完整可用宽高 */
+  @media (max-width: 900px), (max-height: 700px) {
+    body {
+      align-items: flex-start;
+      padding: 0;
+    }
+    #pixel-workspace {
+      width: 100%;
+      height: 100vh;
+      min-height: 100vh;
+    }
+  }
+
+  /* 桌面端固定高度内优化：左侧参数区可滚动，右侧预览自适应，不再让外层 workspace 出现滚动条 */
+  @media (min-width: 1024px) {
+    #pixel-workspace .grid {
+      height: 100%;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    #pixel-workspace .grid > div {
+      min-height: 0;
+      max-height: 100%;
+      align-self: stretch;
+    }
+    #pixel-workspace .grid > .order-2 {
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: #3b3b52 transparent;
+    }
+    #pixel-workspace .grid > .order-1 {
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: #3b3b52 transparent;
+    }
+  }
+
+  /* 预览原图与像素图共用同一等比例显示区域 */
+  #pixel-workspace .grid > .order-1 .checkerboard-bg {
+    padding: 4px;
+  }
+  /* 高度较矮时压缩左侧参数面板间距，尽量不出现滚动条 */
+  @media (max-height: 850px) {
+    #pixel-workspace .grid > .order-2 .space-y-5 > * + * {
+      margin-top: 0.5rem !important;
+    }
+    #pixel-workspace .grid > .order-2 [class*="p-5"] {
+      padding: 0.5rem !important;
+    }
+    #pixel-workspace .grid > .order-2 [class*="p-4"] {
+      padding: 0.5rem !important;
+    }
+    #pixel-workspace .grid > .order-2 [class*="p-2\.5"] {
+      padding: 0.375rem !important;
+    }
+    #pixel-workspace .grid > .order-2 .mb-3 {
+      margin-bottom: 0.375rem !important;
+    }
+    #pixel-workspace .grid > .order-2 .mb-2 {
+      margin-bottom: 0.3rem !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="pixel-workspace" class="relative rounded-[1.25rem] border border-white/[0.1] bg-[#10111c]/95 p-2 shadow-[0_24px_80px_rgba(0,0,0,0.34),0_1px_0_rgba(255,255,255,0.04)_inset] backdrop-blur-sm sm:p-3"> <script src="_astro/astro-runtime.js"></script><astro-island uid="SqmnO" prefix="r1" component-url="./_astro/pixel-editor.js?v=4" component-export="PixelEditor" renderer-url="./_astro/client.js" props="{&quot;locale&quot;:[0,&quot;zh&quot;],&quot;translations&quot;:[0,{&quot;uploadHint&quot;:[0,&quot;点击选择图片，或拖拽图片到此处&quot;],&quot;supportedFormats&quot;:[0,&quot;支持 JPG、PNG、GIF、WebP、BMP 格式 | 最大 30MB&quot;],&quot;pixelSize&quot;:[0,&quot;像素块大小&quot;],&quot;maxColors&quot;:[0,&quot;最大颜色数&quot;],&quot;downloadPNG&quot;:[0,&quot;下载PNG&quot;],&quot;downloadSVG&quot;:[0,&quot;下载SVG&quot;],&quot;fileSizeError&quot;:[0,&quot;图片文件大小不能超过 30MB&quot;],&quot;fileTypeError&quot;:[0,&quot;请选择有效的图像文件（JPEG、PNG、GIF、WebP、BMP）&quot;],&quot;changeImage&quot;:[0,&quot;更换图片&quot;],&quot;fullColor&quot;:[0,&quot;原色&quot;],&quot;colorUnit&quot;:[0,&quot;色&quot;],&quot;palette&quot;:[0,&quot;调色板&quot;],&quot;paletteNatural&quot;:[0,&quot;自然色彩&quot;],&quot;paletteRetroGreen&quot;:[0,&quot;复古绿屏&quot;],&quot;paletteVividGame&quot;:[0,&quot;鲜艳游戏色&quot;],&quot;paletteClassicMono&quot;:[0,&quot;经典黑白&quot;],&quot;paletteWarmNostalgia&quot;:[0,&quot;暖阳怀旧&quot;],&quot;paletteCoolBlue&quot;:[0,&quot;清凉蓝调&quot;],&quot;paletteAutoPick&quot;:[0,&quot;从图片自动取色&quot;],&quot;paletteImageResult&quot;:[0,&quot;图片配色&quot;],&quot;paletteAutoPickHint&quot;:[0,&quot;自动分析当前图片&quot;],&quot;palettePickCount&quot;:[0,&quot;取色数量&quot;],&quot;paletteManagedColors&quot;:[0,&quot;颜色数量由调色板决定&quot;],&quot;paletteNoColors&quot;:[0,&quot;未能从图片中找到可用颜色。&quot;],&quot;originalPreview&quot;:[0,&quot;原图&quot;],&quot;pixelPreview&quot;:[0,&quot;像素画&quot;],&quot;compareView&quot;:[0,&quot;对比&quot;],&quot;compareOn&quot;:[0,&quot;开启&quot;],&quot;compareOff&quot;:[0,&quot;关闭&quot;],&quot;processing&quot;:[0,&quot;处理中…&quot;]}]}" client="load" opts="{&quot;name&quot;:&quot;PixelEditor&quot;,&quot;value&quot;:{&quot;rootMargin&quot;:&quot;200px&quot;}}"></astro-island> </div>
+</body>
+</html>

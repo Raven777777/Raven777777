@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>NIX WebGPU Viewer</title>
+<style>
+  html,body{margin:0;height:100%;background:#111;overflow:hidden}
+  #v{width:100vw;height:100vh;aspect-ratio:auto}
+  #msg{position:fixed;left:8px;top:8px;color:#9ab;font:12px monospace;white-space:pre;pointer-events:none}
+  #ft{position:fixed;left:8px;bottom:6px;color:#55606d;font:11px/1.5 monospace}
+  #ft a{color:#6a7b8c}
+  #p2nbtn{position:fixed;right:8px;top:8px}
+  #p2n{position:fixed;right:8px;top:38px;width:420px;max-height:calc(100vh - 54px);overflow:auto;
+       background:#161a20f2;border:1px solid #2c333d;border-radius:6px;color:#9ab;font:12px monospace;padding:10px}
+  #p2n[hidden]{display:none}
+  /* 原生数字框默认样式和面板不像，直接上深色 */
+  #p2n input[type=number]{width:56px;background:#0d1015;color:#9ab;border:1px solid #2c333d;font:12px monospace}
+  #p2nbtn:hover{background:#232a33;color:#cde}
+  #p2nbtn{background:#1b1f26;color:#9ab;border:1px solid #2c333d;border-radius:3px;font:12px monospace;padding:3px 8px;cursor:pointer}
+  #p2n table{width:100%;border-collapse:collapse;margin-top:8px}
+  #p2n th,#p2n td{padding:2px 6px;text-align:right;border-bottom:1px solid #222831;white-space:nowrap}
+  #p2n th:first-child,#p2n td:first-child{text-align:left}
+  #p2n a{color:#6cf;cursor:pointer;text-decoration:none}
+  #p2n a:hover{text-decoration:underline}
+  #pstate{margin-top:8px;color:#7a8}
+</style>
+<!-- 页面只有两件事：一个全屏 <nix-gs>，右上角的 PLY→NIX 面板（ply2nix.js 首次转换时才加载） -->
+<script type="module" src="./nix.js"></script>
+<script type="module">
+const el = document.querySelector('#v'), msg = document.getElementById('msg');
+const panel = document.getElementById('p2n'), tab = document.getElementById('ptab'), state = document.getElementById('pstate');
+const $ = id => document.getElementById(id);
+const kb = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
+const urls = [];
+
+$('p2nbtn').onclick = () => panel.hidden = !panel.hidden;
+
+async function convert(file) {
+  panel.hidden = false;
+  tab.replaceChildren();
+  state.textContent = `转换中… ${file.name}（${kb(file.size)}）`;
+  for (const u of urls.splice(0)) URL.revokeObjectURL(u);
+  try {
+    const { pack } = await import('./ply2nix.js');
+    const t0 = performance.now();
+    const res = await pack(await file.arrayBuffer(),
+      { min: +$('pmin').value || 2000, levels: Math.min(4, +$('plv').value || 4) });
+    const head = tab.insertRow();
+    for (const h of ['层', '高斯', 'SH', '量化', '码流', '压缩率', '']) head.insertCell().textContent = h;
+    for (const r of res.levels) {
+      const name = file.name.replace(/\.ply$/i, '') + `_${r.level}.nix`, tr = tab.insertRow();
+      for (const v of [r.level, r.gaussians, 'SH' + r.sh_deg, kb(r.quantizedBytes), kb(r.bytes), r.rate.toFixed(1) + '×'])
+        tr.insertCell().textContent = v;
+      const td = tr.insertCell();
+      const url = URL.createObjectURL(new Blob([r.nix]));   // 每级一个下载链接，点“预览”直接喂给 <nix-gs>
+      urls.push(url);
+      const a = td.appendChild(document.createElement('a'));
+      a.textContent = '下载'; a.href = url; a.download = name;
+      const p = td.appendChild(document.createElement('a'));
+      p.textContent = '预览'; p.href = '';
+      p.onclick = e => { e.preventDefault(); el.load(new File([r.nix], name)); };
+    }
+    const g0 = res.levels[0];
+    state.textContent = `${res.gaussians} 高斯 → ${res.levels.length} 层，最小 ${kb(g0.bytes)}` +
+      `（${g0.rate.toFixed(0)}×），${((performance.now() - t0) / 1000).toFixed(2)}s`;
+  } catch (e) {
+    state.textContent = '失败: ' + e.message;
+  }
+}
+
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  /\.ply$/i.test(f.name) ? convert(f) : el.load(f);   // .ply 走转换，其余（.nix）直接看
+});
+setInterval(() => { if (el.ready) msg.textContent = `${el.label}  ${el.fps} fps`; }, 500);
+</script>
+</head>
+<body>
+<nix-gs id="v" src="bllm_G3.nix" alt="Nix 4D Goss"></nix-gs>
+<div id="msg">加载中…</div>
+<button id="p2nbtn">PLY → NIX</button>
+<div id="p2n" hidden>
+  把 .ply 拖进窗口
+  <div style="margin-top:8px">阶梯最小高斯数 <input type="number" id="pmin" value="2000" min="1">
+    层数 <input type="number" id="plv" value="4" min="1" max="4"></div>
+  <div id="pstate">未转换</div>
+  <table id="ptab"></table>
+</div>
+<div id="ft">Nix 压缩方法：论文 <a href="https://arxiv.org/abs/2602.04549">Nix and Fix (ICIP 2026)</a>
+  / 官方仓库 <a href="https://github.com/ceteke/nifi">ceteke/nifi</a>；
+  本页的 <a href="./nix.js">nix.js</a>（WebGPU 渲染器）与 <a href="./ply2nix.js">ply2nix.js</a>（PLY→NIX）为自有实现</div>
+</body>
+</html>

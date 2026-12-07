@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SVG 安全框处理工具</title>
+<style>
+  :root {
+    --bg: #f7f8fa;
+    --card: #fff;
+    --border: #e3e6ea;
+    --text: #1f2328;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 20px 80px; }
+  header h1 { margin: 0 0 8px; font-size: 22px; }
+  header p { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 20px; align-items: center;
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 20px; margin-bottom: 20px;
+  }
+  .controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+  input[type=range] { width: 160px; accent-color: var(--accent); }
+  .ratio-value { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; min-width: 52px; }
+
+  .dropzone {
+    background: var(--card); border: 2px dashed var(--border); border-radius: 12px;
+    padding: 24px; transition: border-color .15s, background .15s;
+  }
+  .dropzone.dragover { border-color: var(--accent); background: #eff6ff; }
+  .dropzone > p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--accent); color: #fff; border: none;
+    padding: 8px 16px; border-radius: 8px; font-size: 14px;
+    cursor: pointer; font-family: inherit;
+    transition: background .15s;
+  }
+  .btn:hover { background: var(--accent-hover); }
+  .btn.secondary { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn.secondary:hover { background: #f3f4f6; }
+
+  textarea {
+    width: 100%; min-height: 120px; margin-top: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; padding: 12px;
+    border: 1px solid var(--border); border-radius: 8px;
+    resize: vertical; background: #fafbfc;
+  }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+
+  #results { margin-top: 28px; display: grid; gap: 20px; }
+
+  .result-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden;
+  }
+  .result-header {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    background: #fafbfc; font-size: 14px;
+  }
+  .result-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .result-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .result-actions .btn { padding: 5px 12px; font-size: 13px; }
+
+  .result-body { display: grid; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 640px) { .result-body { grid-template-columns: 1fr; } }
+  .preview-pane {
+    padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .preview-pane + .preview-pane { border-left: 1px solid var(--border); }
+  @media (max-width: 640px) {
+    .preview-pane + .preview-pane { border-left: none; border-top: 1px solid var(--border); }
+  }
+  .preview-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+
+  .card-sim {
+    width: 104px; height: 104px; border-radius: 12px; overflow: hidden;
+    background: linear-gradient(135deg, #eef2f7, #e2e8f0);
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border);
+  }
+  .card-sim img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+  .result-code {
+    border-top: 1px solid var(--border);
+    background: #0f172a; color: #e2e8f0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px; line-height: 1.6;
+    padding: 12px 16px;
+    max-height: 150px; overflow: auto;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  .status { padding: 16px; font-size: 13px; }
+  .status.error { color: #dc2626; }
+
+  .hidden-render {
+    position: absolute; left: -99999px; top: 0;
+    visibility: hidden; pointer-events: none;
+  }
+
+  .copy-toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #1f2328; color: #fff; padding: 10px 20px;
+    border-radius: 8px; font-size: 14px;
+    opacity: 0; pointer-events: none;
+    transition: all .2s; z-index: 999;
+  }
+  .copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>SVG 安全框处理工具</h1>
+      <p>把 SVG 内容等比缩放并居中到视图中，四周自动留出边距，放进缩略图卡片时不会顶边。</p>
+    </header>
+
+    <div class="controls">
+      <label>
+        目标占比
+        <input type="range" id="ratio" min="40" max="95" step="0.1" value="66.7">
+        <span class="ratio-value" id="ratioValue">66.7%</span>
+      </label>
+      <label>
+        <input type="checkbox" id="addRect" checked>
+        输出中保留不可见安全框
+      </label>
+      <button class="btn secondary" id="copyAll" type="button" style="margin-left:auto;">复制全部代码</button>
+    </div>
+
+    <div class="dropzone" id="dropzone">
+      <p>拖拽 SVG 文件到这里，或点击下面的按钮选择</p>
+      <button class="btn" id="pickBtn" type="button">选择 SVG 文件</button>
+      <input type="file" id="fileInput" accept=".svg,image/svg+xml" multiple hidden>
+
+      <div style="margin-top: 20px;">
+        <p style="margin: 0 0 4px;">或者直接粘贴 SVG 代码（支持一次粘贴多个）</p>
+        <textarea id="pasteArea" placeholder='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">...</svg>'></textarea>
+        <div style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="btn" id="processPaste" type="button">处理粘贴内容</button>
+          <button class="btn secondary" id="clearAll" type="button">清空结果</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <div id="hiddenRender" class="hidden-render" aria-hidden="true"></div>
+  <div class="copy-toast" id="toast">已复制</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  // 这些标签不参与渲染，保留在原位置，不包进 transform 分组
+  const RESOURCE_TAGS = new Set([
+    'defs', 'style', 'title', 'desc', 'metadata', 'script',
+    'linearGradient', 'radialGradient', 'pattern', 'filter',
+    'clipPath', 'mask', 'marker', 'symbol', 'font', 'font-face',
+    'color-profile', 'cursor', 'view'
+  ]);
+
+  const state = { results: [] };
+  let activeUrls = [];
+  let ratioTimer = null;
+  let toastTimer = null;
+
+  // ---------- DOM 引用 ----------
+  const $ = (id) => document.getElementById(id);
+  const ratioInput = $('ratio');
+  const ratioValue = $('ratioValue');
+  const addRectInput = $('addRect');
+  const resultsEl = $('results');
+  const hiddenRender = $('hiddenRender');
+
+  // ---------- 工具函数 ----------
+  function fmt(n, d) {
+    d = d === undefined ? 3 : d;
+    if (!isFinite(n)) return '0';
+    const p = Math.pow(10, d);
+    const v = Math.round(n * p) / p;
+    return v === 0 ? '0' : String(v);
+  }
+
+  function getRatio() {
+    return parseFloat(ratioInput.value) / 100;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+  }
+
+  // ---------- SVG 解析与处理 ----------
+
+  function parseSvg(svgText) {
+    const text = String(svgText).replace(/^\uFEFF/, '').trim();
+
+    // 优先 XML 解析
+    try {
+      const xmlDoc = new DOMParser().parseFromString(text, 'image/svg+xml');
+      const err = xmlDoc.querySelector('parsererror');
+      const svg = xmlDoc.documentElement;
+      if (!err && svg && svg.nodeName.toLowerCase() === 'svg' && svg.namespaceURI === SVG_NS) {
+        return svg;
+      }
+    } catch (e) { /* 走回退分支 */ }
+
+    // 回退到 HTML 解析（处理缺少 xmlns 的情况）
+    const htmlDoc = new DOMParser().parseFromString(text, 'text/html');
+    const htmlSvg = htmlDoc.querySelector('svg');
+    if (!htmlSvg) throw new Error('没有找到 <svg> 元素');
+
+    const serialized = new XMLSerializer().serializeToString(htmlSvg);
+    const xmlDoc2 = new DOMParser().parseFromString(serialized, 'image/svg+xml');
+    const svg2 = xmlDoc2.documentElement;
+    if (!svg2 || svg2.namespaceURI !== SVG_NS) throw new Error('SVG 命名空间不正确');
+    return svg2;
+  }
+
+  function renderAndGetBBox(svg) {
+    const clone = svg.cloneNode(true);
+    // 给一个临时尺寸，保证能正常渲染
+    clone.setAttribute('width', '200');
+    clone.setAttribute('height', '200');
+    try {
+      clone.style.width = '200px';
+      clone.style.height = '200px';
+    } catch (e) { /* ignore */ }
+
+    hiddenRender.innerHTML = '';
+    hiddenRender.appendChild(clone);
+
+    let bbox;
+    try {
+      bbox = clone.getBBox();
+    } finally {
+      hiddenRender.innerHTML = '';
+    }
+    if (!bbox) throw new Error('无法读取 SVG 边界');
+    return bbox;
+  }
+
+  function analyzeSvg(svg) {
+    let vb = null;
+
+    const vbAttr = svg.getAttribute('viewBox');
+    if (vbAttr) {
+      const parts = vbAttr.trim().split(/[\s,]+/).map(Number);
+      if (parts.length === 4 && parts.every((n) => isFinite(n))) vb = parts;
+    }
+
+    const bbox = renderAndGetBBox(svg);
+
+    if (!vb) {
+      const wAttr = (svg.getAttribute('width') || '').trim();
+      const hAttr = (svg.getAttribute('height') || '').trim();
+      const plain = (s) => /^\d*\.?\d+(px)?$/i.test(s);
+      if (plain(wAttr) && plain(hAttr)) {
+        const w = parseFloat(wAttr);
+        const h = parseFloat(hAttr);
+        if (w > 0 && h > 0) vb = [0, 0, w, h];
+      }
+    }
+
+    if (!vb) {
+      if (!(bbox.width > 0 && bbox.height > 0)) {
+        throw new Error('无法确定 SVG 尺寸（缺少 viewBox / width / height）');
+      }
+      vb = [bbox.x, bbox.y, bbox.width, bbox.height];
+    }
+
+    if (!(bbox.width > 0 && bbox.height > 0)) {
+      throw new Error('SVG 内容为空或不可见');
+    }
+
+    return { vb, bbox };
+  }
+
+  function processSvgText(svgText, ratio, addRect) {
+    const svg = parseSvg(svgText);
+    const { vb, bbox } = analyzeSvg(svg);
+
+    const vbX = vb[0], vbY = vb[1], vbW = vb[2], vbH = vb[3];
+    if (!(vbW > 0 && vbH > 0)) throw new Error('无效的 viewBox');
+
+    const targetW = vbW * ratio;
+    const targetH = vbH * ratio;
+    const scale = Math.min(targetW / bbox.width, targetH / bbox.height);
+
+    const cx = vbX + vbW / 2;
+    const cy = vbY + vbH / 2;
+    const tx = cx - scale * (bbox.x + bbox.width / 2);
+    const ty = cy - scale * (bbox.y + bbox.height / 2);
+
+    const transform = 'translate(' + fmt(tx) + ' ' + fmt(ty) + ') scale(' + fmt(scale, 5) + ')';
+
+    // 构建新 SVG
+    const newSvg = document.createElementNS(SVG_NS, 'svg');
+    for (const attr of svg.attributes) {
+      if (attr.name === 'viewBox' || attr.name === 'xmlns') continue;
+      newSvg.setAttribute(attr.name, attr.value);
+    }
+    newSvg.setAttribute('viewBox', vb.map((n) => fmt(n, 3)).join(' '));
+    if (!newSvg.getAttribute('xmlns')) {
+      newSvg.setAttribute('xmlns', SVG_NS);
+    }
+
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('transform', transform);
+
+    for (const child of Array.from(svg.childNodes)) {
+      if (child.nodeType === 1) {
+        const tag = child.nodeName.toLowerCase();
+        const clone = child.cloneNode(true);
+        if (RESOURCE_TAGS.has(tag)) {
+          newSvg.appendChild(clone);
+        } else {
+          g.appendChild(clone);
+        }
+      } else if (child.nodeType === 8) {
+        newSvg.appendChild(child.cloneNode(false));
+      } else if (child.nodeType === 3 && child.nodeValue.trim()) {
+        g.appendChild(child.cloneNode(false));
+      }
+    }
+
+    if (addRect) {
+      const rect = document.createElementNS(SVG_NS, 'rect');
+      rect.setAttribute('x', fmt(cx - targetW / 2));
+      rect.setAttribute('y', fmt(cy - targetH / 2));
+      rect.setAttribute('width', fmt(targetW));
+      rect.setAttribute('height', fmt(targetH));
+      rect.setAttribute('fill', 'none');
+      rect.setAttribute('stroke', 'none');
+      rect.setAttribute('pointer-events', 'none');
+      rect.setAttribute('aria-hidden', 'true');
+      newSvg.insertBefore(rect, newSvg.firstChild);
+    }
+
+    newSvg.appendChild(g);
+
+    let out = new XMLSerializer().serializeToString(newSvg);
+    // 简单美化：标签之间换行
+    out = out.replace(/></g, '>\n<');
+
+    return { svg: out };
+  }
+
+  // ---------- 结果管理 ----------
+
+  function addResult(name, inputSvg) {
+    const ratio = getRatio();
+    const addRect = addRectInput.checked;
+    const item = {
+      id: Math.random().toString(36).slice(2),
+      name: name,
+      inputSvg: inputSvg,
+      output: '',
+      ok: false,
+      error: ''
+    };
+    try {
+      const r = processSvgText(inputSvg, ratio, addRect);
+      item.output = r.svg;
+      item.ok = true;
+    } catch (e) {
+      item.ok = false;
+      item.error = e.message || String(e);
+    }
+    state.results.push(item);
+    renderResults();
+  }
+
+  function reprocessAll() {
+    const ratio = getRatio();
+    const addRect = addRectInput.checked;
+    for (const item of state.results) {
+      try {
+        const r = processSvgText(item.inputSvg, ratio, addRect);
+        item.output = r.svg;
+        item.ok = true;
+        item.error = '';
+      } catch (e) {
+        item.ok = false;
+        item.error = e.message || String(e);
+      }
+    }
+    renderResults();
+  }
+
+  function createSvgImg(svgText) {
+    const img = document.createElement('img');
+    const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    activeUrls.push(url);
+    img.src = url;
+    img.alt = '';
+    return img;
+  }
+
+  function renderResults() {
+    for (const url of activeUrls) URL.revokeObjectURL(url);
+    activeUrls = [];
+
+    resultsEl.innerHTML = '';
+    for (const item of state.results) {
+      resultsEl.appendChild(renderCard(item));
+    }
+  }
+
+  function renderCard(item) {
+    const card = document.createElement('div');
+    card.className = 'result-card';
+
+    const header = document.createElement('div');
+    header.className = 'result-header';
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'result-name';
+    nameEl.textContent = item.name;
+    nameEl.title = item.name;
+    header.appendChild(nameEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'result-actions';
+
+    if (item.ok) {
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'btn secondary';
+      copyBtn.type = 'button';
+      copyBtn.textContent = '复制代码';
+      copyBtn.addEventListener('click', function () { copyText(item.output); });
+
+      const downloadBtn = document.createElement('button');
+      downloadBtn.className = 'btn secondary';
+      downloadBtn.type = 'button';
+      downloadBtn.textContent = '下载';
+      downloadBtn.addEventListener('click', function () { downloadSvg(item.name, item.output); });
+
+      actions.appendChild(copyBtn);
+      actions.appendChild(downloadBtn);
+    }
+    header.appendChild(actions);
+    card.appendChild(header);
+
+    if (!item.ok) {
+      const status = document.createElement('div');
+      status.className = 'status error';
+      status.textContent = '处理失败：' + item.error;
+      card.appendChild(status);
+      return card;
+    }
+
+    // 预览：原始 vs 处理后
+    const body = document.createElement('div');
+    body.className = 'result-body';
+
+    const beforePane = document.createElement('div');
+    beforePane.className = 'preview-pane';
+    const beforeLabel = document.createElement('div');
+    beforeLabel.className = 'preview-label';
+    beforeLabel.textContent = '原始';
+    const beforeSim = document.createElement('div');
+    beforeSim.className = 'card-sim';
+    beforeSim.appendChild(createSvgImg(item.inputSvg));
+    beforePane.appendChild(beforeLabel);
+    beforePane.appendChild(beforeSim);
+
+    const afterPane = document.createElement('div');
+    afterPane.className = 'preview-pane';
+    const afterLabel = document.createElement('div');
+    afterLabel.className = 'preview-label';
+    afterLabel.textContent = '处理后';
+    const afterSim = document.createElement('div');
+    afterSim.className = 'card-sim';
+    afterSim.appendChild(createSvgImg(item.output));
+    afterPane.appendChild(afterLabel);
+    afterPane.appendChild(afterSim);
+
+    body.appendChild(beforePane);
+    body.appendChild(afterPane);
+    card.appendChild(body);
+
+    const code = document.createElement('div');
+    code.className = 'result-code';
+    code.textContent = item.output;
+    card.appendChild(code);
+
+    return card;
+  }
+
+  // ---------- 复制 / 下载 ----------
+
+  function showToast(msg) {
+    const toast = $('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1600);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        function () { showToast('已复制到剪贴板'); },
+        function () { fallbackCopy(text); }
+      );
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('已复制到剪贴板');
+    } catch (e) {
+      showToast('复制失败，请手动选择代码');
+    }
+    document.body.removeChild(ta);
+  }
+
+  function downloadSvg(name, text) {
+    const base = String(name).replace(/\.svg$/i, '') || 'icon';
+    const blob = new Blob([text], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = base + '.safe.svg';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  // ---------- 输入处理 ----------
+
+  function extractSvgBlocks(text) {
+    const re = /<svg\b[\s\S]*?<\/svg>/gi;
+    const matches = text.match(re);
+    if (!matches) return [];
+    return matches.map(function (s) { return s.trim(); });
+  }
+
+  function handleFiles(files) {
+    const arr = Array.from(files).filter(function (f) {
+      return /\.svg$/i.test(f.name) || f.type === 'image/svg+xml';
+    });
+    if (arr.length === 0) return;
+
+    let remaining = arr.length;
+    arr.forEach(function (file) {
+      const reader = new FileReader();
+      reader.onload = function () {
+        addResult(file.name, String(reader.result));
+        remaining--;
+      };
+      reader.onerror = function () {
+        addResult(file.name, '');
+        remaining--;
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  // ---------- 事件绑定 ----------
+
+  $('pickBtn').addEventListener('click', function () {
+    $('fileInput').click();
+  });
+
+  $('fileInput').addEventListener('change', function (e) {
+    handleFiles(e.target.files);
+    e.target.value = '';
+  });
+
+  const dz = $('dropzone');
+  dz.addEventListener('dragover', function (e) {
+    e.preventDefault();
+    dz.classList.add('dragover');
+  });
+  dz.addEventListener('dragleave', function () {
+    dz.classList.remove('dragover');
+  });
+  dz.addEventListener('drop', function (e) {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    handleFiles(e.dataTransfer.files);
+  });
+
+  $('processPaste').addEventListener('click', function () {
+    const text = $('pasteArea').value.trim();
+    if (!text) return;
+    const blocks = extractSvgBlocks(text);
+    if (blocks.length === 0) {
+      alert('没有找到有效的 <svg> 代码');
+      return;
+    }
+    blocks.forEach(function (svgText, i) {
+      addResult(blocks.length > 1 ? ('粘贴 SVG #' + (i + 1)) : '粘贴的 SVG', svgText);
+    });
+    $('pasteArea').value = '';
+  });
+
+  $('clearAll').addEventListener('click', function () {
+    state.results = [];
+    renderResults();
+  });
+
+  $('copyAll').addEventListener('click', function () {
+    const parts = state.results
+      .filter(function (r) { return r.ok; })
+      .map(function (r) { return r.output; });
+    if (parts.length === 0) {
+      showToast('还没有可复制的结果');
+      return;
+    }
+    copyText(parts.join('\n\n'));
+  });
+
+  ratioInput.addEventListener('input', function () {
+    ratioValue.textContent = parseFloat(ratioInput.value).toFixed(1) + '%';
+    clearTimeout(ratioTimer);
+    ratioTimer = setTimeout(reprocessAll, 200);
+  });
+
+  addRectInput.addEventListener('change', reprocessAll);
+
+})();
+</script>
+</body>
+</html>

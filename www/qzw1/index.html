@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>千字文矩阵</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="stage">
+  <!-- 左：常驻矩阵 -->
+  <div class="matrix-wrap">
+    <div id="matrix" class="matrix"></div>
+  </div>
+
+  <!-- 右：控制卡 -->
+  <div class="panel">
+    <header class="head">
+      <h1>千字文矩阵</h1>
+      <p class="sub" id="sub"></p>
+    </header>
+
+    <div class="field">
+      <label class="lbl" for="input">内容</label>
+      <textarea id="input" placeholder="输入文字 / 网址 / 数字…" spellcheck="false"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="lbl" for="pwd">口令</label>
+      <input id="pwd" type="password" placeholder="可留空 = 不加密" autocomplete="off">
+    </div>
+
+    <div class="row">
+      <button id="enc">编码</button>
+      <button id="dec" class="ghost">解码</button>
+    </div>
+
+    <div class="result">
+      <div id="out" class="out hidden" title="点击复制"></div>
+      <div id="info" class="info">
+        <div>千字文 1000 字 · 每字 9.97 bit</div>
+        <div>8×8 矩阵 = 64 字 · 载荷 ≤ 65 字节</div>
+        <div>512 排列副信道 · 口令加密（6 位认证 + 随机盐）</div>
+      </div>
+      <div class="statusline"><span id="meta" class="meta"></span><span id="msg" class="msg"></span></div>
+    </div>
+  </div>
+</div>
+
+<script src="dict.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

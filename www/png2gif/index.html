@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PNG 噪波抖动 → 透明底 GIF</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<aside>
+  <h1>PNG 噪波抖动 → 透明 GIF
+    <small>数学上首尾衔接的无缝循环</small>
+  </h1>
+
+  <button type="button" id="drop">拖入 图片（可多选）<br>或点击选择</button>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+
+  <div class="row">
+    <label>输出尺寸</label>
+    <div class="size-inputs">
+      <input type="number" id="ow" value="256" min="8" max="1024" aria-label="输出宽度">
+      <button type="button" id="linkBtn" title="已锁定宽高比例" aria-pressed="true" aria-label="锁定宽高比例">🔗</button>
+      <input type="number" id="oh" value="256" min="8" max="1024" aria-label="输出高度">
+    </div>
+  </div>
+
+  <div class="slider-row">
+    <div class="top"><span>颜色数</span><b id="colorsV">原彩</b></div>
+    <input type="range" id="colors" min="8" max="255" step="1" value="255" aria-label="GIF 颜色数">
+  </div>
+
+  <div class="slider-row">
+    <div class="top"><span>安全边界</span><b id="safeV">0 px</b></div>
+    <input type="range" id="safe" min="0" max="64" step="1" value="0" aria-label="安全边界">
+  </div>
+
+  <div class="slider-row">
+    <div class="top"><span>扭曲强度</span><b id="ampV">5.0 px</b></div>
+    <input type="range" id="amp" min="0" max="30" step="0.5" value="5" aria-label="扭曲强度">
+  </div>
+
+  <div class="slider-row">
+    <div class="top"><span>噪波频率</span><b id="freqV">6.0</b></div>
+    <input type="range" id="freq" min="1" max="24" step="0.5" value="6" aria-label="噪波频率">
+  </div>
+
+  <div class="slider-row">
+    <div class="top"><span>细节层数 (FBM)</span><b id="octV">3</b></div>
+    <input type="range" id="oct" min="1" max="5" step="1" value="3" aria-label="细节层数 (FBM)">
+  </div>
+
+  <div class="slider-row">
+    <div class="top"><span>循环帧数</span><b id="frV">24</b></div>
+    <input type="range" id="fr" min="4" max="60" step="1" value="24" aria-label="循环帧数">
+  </div>
+
+  <div class="slider-row">
+    <div class="top"><span>帧率 (GIF 延迟)</span><b id="fpsV">24</b></div>
+    <input type="range" id="fps" min="5" max="50" step="1" value="24" aria-label="帧率 (GIF 延迟)">
+  </div>
+
+  <div class="btn-row">
+    <button id="playBtn">暂停预览</button>
+  </div>
+  <div class="btn-row mt10">
+    <button id="exportBtn" class="primary" disabled>导出透明 GIF</button>
+  </div>
+
+  <div id="status"></div>
+</aside>
+
+<main>
+  <div class="stage" id="stage">
+    <div class="empty" id="empty">尚未载入图片</div>
+    <canvas id="preview" width="256" height="256"></canvas>
+  </div>
+</main>
+
+<script src="js/noise.js"></script>
+<script src="js/warp.js"></script>
+<script src="js/palette.js"></script>
+<script src="js/gif.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
