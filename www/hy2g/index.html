@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8"/>
+        <meta name="viewport" content="width=device-width,initial-scale=1"/>
+        <meta name="description" content="Hysteria 2 配置生成器：选择预设，一键生成服务端 / 客户端配置（YAML / JSON / TOML），自动生成 EC384 证书与 ECH 密钥，支持端口跳跃、Realms、Mimic、端口转发。"/>
+        <title>Hysteria 2 配置生成器</title>
+        <link rel="stylesheet" href="css/style.css"/>
+        <link rel="icon" href="logo.svg">
+    </head>
+    <body>
+        <header>
+            <div class="head-row">
+                <h1>
+                    Hysteria 2 <span>配置生成器</span>
+                </h1>
+                <span class="ver-tag" id="verBadge">v2.13.0</span>
+            </div>
+        </header>
+        <main>
+            <section class="panel">
+                <div class="group">
+                    <h3>
+                        预设方案 <code>[preset]</code>
+                    </h3>
+                    <div class="field">
+                        <div class="key">
+                            <code>preset</code>
+                            <span id="presetDesc">—</span>
+                        </div>
+                        <div class="val">
+                            <select id="f_preset"></select>
+                        </div>
+                    </div>
+                </div>
+                <div class="group">
+                    <h3>
+                        基础 <code>[basic]</code>
+                    </h3>
+                    <div class="field">
+                        <div class="key">
+                            <code>mode</code>
+                            <span>公网端口 / 端口跳跃 / Realms</span>
+                        </div>
+                        <div class="val">
+                            <select id="f_mode">
+                                <option value="direct">公网端口（默认）</option>
+                                <option value="porthop">端口跳跃（抗封锁，Linux）</option>
+                                <option value="realm">Realms · 无公网 IP（P2P）</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field" id="field-host">
+                        <div class="key">
+                            <code>server</code>
+                            <span class="req">必填</span>
+                            <span>服务器域名或 IP</span>
+                        </div>
+                        <div class="val">
+                            <input id="f_host" type="text" placeholder="your.domain.com" autocomplete="off" spellcheck="false"/>
+                        </div>
+                    </div>
+                    <div class="field" id="field-port">
+                        <div class="key">
+                            <code>listen</code>
+                            <span>服务端监听端口，客户端连接端口</span>
+                        </div>
+                        <div class="val">
+                            <select id="f_port">
+                                <option value="443">443</option>
+                                <option value="8443">8443</option>
+                                <option value="2053">2053</option>
+                                <option value="2083">2083</option>
+                                <option value="2087">2087</option>
+                                <option value="2096">2096</option>
+                                <option value="custom">自定义</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field" id="field-customport" hidden>
+                        <div class="key">
+                            <code>listen (custom)</code>
+                            <span>1–65535</span>
+                        </div>
+                        <div class="val">
+                            <input id="f_customport" type="number" min="1" max="65535" value="443"/>
+                        </div>
+                    </div>
+                    <div class="field" id="field-hop" hidden>
+                        <div class="key">
+                            <code>listen: :20000-50000</code>
+                            <span>服务端内置端口范围（仅 Linux，需 root 或 CAP_NET_ADMIN 修改防火墙规则）</span>
+                        </div>
+                        <div class="val">
+                            <input id="f_hopRange" type="text" value="20000-50000" placeholder="20000-50000" spellcheck="false"/>
+                        </div>
+                    </div>
+                    <div class="field" id="field-hopint" hidden>
+                        <div class="key">
+                            <code>transport.udp</code>
+                            <span>客户端切换端口的间隔；随机区间更难被识别</span>
+                        </div>
+                        <div class="val">
+                            <select id="f_hopInterval">
+                                <option value="random">随机 15s–45s（推荐）</option>
+                                <option value="fixed">固定 30s（官方默认）</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field" id="field-rendezvous" hidden>
+                        <div class="key">
+                            <code>realm://</code>
+                            <span>会合服务器（rendezvous），公共实例为 realm.hy2.io</span>
+                        </div>
+                        <div class="val">
+                            <input id="f_rendezvous" type="text" value="realm.hy2.io" spellcheck="false" autocomplete="off"/>
+                        </div>
+                    </div>
+                    <div class="field" id="field-token" hidden>
+                        <div class="key">
+                            <code>realm token</code>
+                            <span>公共实例 token 为 public；自建请填自己的强 token</span>
+                        </div>
+                        <div class="val">
+                            <input id="f_token" type="text" value="public" spellcheck="false" autocomplete="off"/>
+                        </div>
+                    </div>
+                    <div class="field" id="field-realmname" hidden>
+                        <div class="key">
+                            <code>realm 名称</code>
+                            <span>两端必须一致；请使用足够随机的名称</span>
+                        </div>
+                        <div class="val inline">
+                            <input id="f_realmName" type="text" spellcheck="false" autocomplete="off"/>
+                            <button class="btn" id="realmBtn" type="button">随机</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="group">
+                    <h3>
+                        证书 <code>[tls]</code>
+                    </h3>
+                    <div class="field">
+                        <div class="key">
+                            <code>tls / acme</code>
+                            <span>自签名证书在浏览器本地生成</span>
+                        </div>
+                        <div class="val">
+                            <select id="f_tls">
+                                <option value="selfsigned">EC384 自签名证书</option>
+                                <option value="acme">ACME 自动申请（需真实域名）</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field" id="field-email" hidden>
+                        <div class="key">
+                            <code>acme.email</code>
+                            <span>ACME 需要域名已解析到本服务器，并放行 80 端口</span>
+                        </div>
+                        <div class="val">
+                            <input id="f_email" type="email" placeholder="you@example.com" autocomplete="off"/>
+                        </div>
+                    </div>
+                    <div class="field" id="field-clienttls">
+                        <div class="key">
+                            <code>client tls</code>
+                            <span>
+                                随包<code>ca.crt</code>更安全、无 insecure<br>
+                                <code>insecure+pin</code>为官方单文件写法
+                            </span>
+                        </div>
+                        <div class="val">
+                            <select id="f_clientTls">
+                                <option value="insecure">insecure + pinSHA256</option>
+                                <option value="ca">ca + pinSHA256</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <div class="key">
+                            <code>cert</code>
+                            <span>证书详情</span>
+                        </div>
+                        <div class="val">
+                            <div class="cert-inline" id="certInline">尚未生成</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="group">
+                    <h3>
+                        认证 <code>[auth]</code>
+                    </h3>
+                    <div class="field">
+                        <div class="key">
+                            <code>auth.password</code>
+                            <span>默认随机生成 32 个字符的密码</span>
+                        </div>
+                        <div class="val inline">
+                            <input id="f_password" type="text" autocomplete="off" spellcheck="false"/>
+                            <button class="btn" id="pwBtn" type="button">重新生成</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="group">
+                    <h3>
+                        混淆与伪装 <code>[obfs / masquerade]</code>
+                    </h3>
+                    <div class="field">
+                        <div class="key">
+                            <code>obfs</code>
+                            <span>
+                                混淆 QUIC 流量，开启后 ECH 效果不大<br>Salamander 可规避 HTTP/3 特征识别
+                            </span>
+                        </div>
+                        <div class="val">
+                            <select id="f_obfs">
+                                <option value="salamander">Salamander（推荐）</option>
+                                <option value="none">关闭</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <div class="key">
+                            <code>masquerade</code>
+                            <span>服务端伪装成普通网站，反代目标内容</span>
+                        </div>
+                        <div class="val">
+                            <select id="f_masq">
+                                <option value="ycombinator">反代 news.ycombinator.com（官方示例）</option>
+                                <option value="bing">反代 www.bing.com</option>
+                                <option value="cloudflare">反代 www.cloudflare.com</option>
+                                <option value="custom">自定义…</option>
+                                <option value="none">关闭（返回 404）</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field" id="field-masqurl" hidden>
+                        <div class="key">
+                            <code>masquerade.proxy.url</code>
+                            <span>自定义反代目标 URL</span>
+                        </div>
+                        <div class="val">
+                            <input id="f_masqUrl" type="text" placeholder="https://example.com" spellcheck="false"/>
+                        </div>
+                    </div>
+                </div>
+                <div class="group">
+                    <h3>
+                        ECH 加密 SNI <code>[ech]</code>
+                        <span class="badge">默认开启</span>
+                    </h3>
+                    <div class="field">
+                        <div class="key">
+                            <code>ech.keyPath</code>
+                            <span>
+                                加密 TLS 中的 SNI<br>浏览器本地生成 ech.pem 含私钥，务必保密
+                            </span>
+                        </div>
+                        <div class="val">
+                            <label class="check">
+                                <input type="checkbox" id="f_ech" checked="checked"/>启用 ECH
+                            </label>
+                        </div>
+                    </div>
+                    <div class="field" id="field-ech-name" hidden>
+                        <div class="key">
+                            <code>--public-name</code>
+                            <span>外层 SNI，建议填常见域名,启用混淆时 ECH 收益有限。</span>
+                        </div>
+                        <div class="val">
+                            <input id="f_echName" type="text" value="www.cloudflare.com" spellcheck="false" autocomplete="off"/>
+                        </div>
+                    </div>
+                </div>
+                <div class="group">
+                    <h3>
+                        传输优化 <code>[transport]</code>
+                    </h3>
+                    <div class="field">
+                        <div class="key">
+                            <code>mimic</code>
+                            <span>把 UDP 伪装成 TCP（Linux only，需 root，且不能与端口跳跃同用）</span>
+                        </div>
+                        <div class="val">
+                            <label class="check">
+                                <input type="checkbox" id="f_mimic"/>启用 Mimic
+                            </label>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <div class="key">
+                            <code>quic</code>
+                            <span>按官方 Performance 文档调大 QUIC 接收窗口（高速链路建议开启）</span>
+                        </div>
+                        <div class="val">
+                            <label class="check">
+                                <input type="checkbox" id="f_quic"/>高性能 QUIC 参数
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="group">
+                    <h3>
+                        端口转发 <code>[forwarding]</code>
+                        <span class="badge">可选</span>
+                    </h3>
+                    <div class="field">
+                        <div class="key">
+                            <code>tcpForwarding</code>
+                            <span>
+                                <code>本地监听 远端地址</code>。<br>
+                                <code>127.0.0.1:6600 127.0.0.1:6600</code>
+                                <br>访问本机 6600 = 访问服务端的 6600
+                            </span>
+                        </div>
+                        <div class="val">
+                            <textarea id="f_tcpForward" rows="3" placeholder="127.0.0.1:6600 127.0.0.1:6600" spellcheck="false"></textarea>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <div class="key">
+                            <code>udpForwarding</code>
+                            <span>
+                                <code>本地监听 远端地址</code>。<br>
+                                <code>127.0.0.1:5300 8.8.8.8:53</code>
+                                <br>访问本机 5300 = 服务端去请求 8.8.8.8:53
+                            </span>
+                        </div>
+                        <div class="val">
+                            <textarea id="f_udpForward" rows="3" placeholder="127.0.0.1:5300 8.8.8.8:53" spellcheck="false"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="group">
+                    <h3>
+                        服务端附加 <code>[server]</code>
+                    </h3>
+                    <div class="field">
+                        <div class="key">
+                            <code>trafficStats</code>
+                            <span>流量统计 HTTP API，可用于查看流量与踢人</span>
+                        </div>
+                        <div class="val">
+                            <label class="check">
+                                <input type="checkbox" id="f_stats"/>启用流量统计 API
+                            </label>
+                        </div>
+                    </div>
+                    <div class="field" id="field-statslisten" hidden>
+                        <div class="key">
+                            <code>trafficStats.listen</code>
+                            <span>API 监听地址</span>
+                        </div>
+                        <div class="val">
+                            <input id="f_statsListen" type="text" value=":9999" spellcheck="false"/>
+                        </div>
+                    </div>
+                    <div class="field" id="field-statssecret" hidden>
+                        <div class="key">
+                            <code>trafficStats.secret</code>
+                            <span>
+                                请求需带 <code>Authorization</code> 头
+                            </span>
+                        </div>
+                        <div class="val inline">
+                            <input id="f_statsSecret" type="text" spellcheck="false" autocomplete="off"/>
+                            <button class="btn" id="statsBtn" type="button">重新生成</button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <div class="key">
+                            <code>speedTest</code>
+                            <span>
+                                开启服务端内置测速（客户端可用 <code>hysteria speedtest</code> 测试）
+                            </span>
+                        </div>
+                        <div class="val">
+                            <label class="check">
+                                <input type="checkbox" id="f_speedtest"/>启用测速
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="group">
+                    <h3>
+                        分享链接 <code>[uri]</code>
+                        <span class="badge">兼容性</span>
+                    </h3>
+                    <div class="field" id="field-linkmport" hidden>
+                        <div class="key">
+                            <code>mport</code>
+                            <span>端口跳跃改用 mport 写法（v2rayN / Clash 可导入；官方客户端会忽略它，只连首个端口）</span>
+                        </div>
+                        <div class="val">
+                            <label class="check">
+                                <input type="checkbox" id="f_linkMport"/>使用 mport（兼容 v2rayN / Clash）
+                            </label>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <div class="key">
+                            <code>insecure</code>
+                            <span>自签名证书默认使用官方推荐的 insecure + pinSHA256；部分客户端只想要 pinSHA256 时可省略</span>
+                        </div>
+                        <div class="val">
+                            <label class="check">
+                                <input type="checkbox" id="f_linkNoInsecure"/>省略 insecure（仅 pinSHA256）
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="group">
+                    <h3>
+                        客户端与性能 <code>[client]</code>
+                    </h3>
+                    <div class="field">
+                        <div class="key">
+                            <code>bandwidth</code>
+                            <span>Brutal 固定速率；不限速则使用 BBR（更安全，不会因高估带宽变慢）</span>
+                        </div>
+                        <div class="val">
+                            <select id="f_bw">
+                                <option value="none">不限速（BBR，最安全）</option>
+                                <option value="100">100 Mbps</option>
+                                <option value="300">300 Mbps</option>
+                                <option value="500">500 Mbps</option>
+                                <option value="1000">1 Gbps</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <div class="key">
+                            <code>socks5.listen</code>
+                            <span>客户端本地代理端口</span>
+                        </div>
+                        <div class="val">
+                            <input id="f_proxyport" type="number" min="1" max="65535" value="1080"/>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <div class="key">
+                            <code>http.listen</code>
+                            <span>与 SOCKS5 使用同一端口同时提供 HTTP 代理（Hysteria 2.4.1+）</span>
+                        </div>
+                        <div class="val">
+                            <label class="check">
+                                <input type="checkbox" id="f_http" checked="checked"/>同时开启 HTTP 代理
+                            </label>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <div class="key">
+                            <code>lazy</code>
+                            <span>仅在本地有连接时才连接服务器，避免闲置连接</span>
+                        </div>
+                        <div class="val">
+                            <label class="check">
+                                <input type="checkbox" id="f_lazy"/>惰性连接
+                            </label>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <div class="key">
+                            <code>fastOpen</code>
+                            <span>TCP Fast Open，可省一个 RTT（略微牺牲代理语义）</span>
+                        </div>
+                        <div class="val">
+                            <label class="check">
+                                <input type="checkbox" id="f_fastopen"/>启用 Fast Open
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <aside class="panel out-panel">
+                <div class="tabs" id="outTabs">
+                    <button data-out="server" class="active">server</button>
+                    <button data-out="client">client</button>
+                    <button data-out="cert">证书 / ECH</button>
+                    <button data-out="uri">分享链接</button>
+                </div>
+                <div class="toolbar">
+                    <span id="statusText">正在生成…</span>
+                    <label class="fmt">
+                        格式 
+                        <select id="f_format">
+                            <option value="yaml">YAML</option>
+                            <option value="json">JSON</option>
+                            <option value="toml">TOML</option>
+                        </select>
+                    </label>
+                </div>
+                <pre class="out" id="out-server"></pre>
+                <pre class="out" id="out-client" hidden></pre>
+                <pre class="out" id="out-cert" hidden></pre>
+                <pre class="out" id="out-uri" hidden></pre>
+                <div class="out-actions">
+                    <button class="btn primary" id="regenBtn" type="button">换一份</button>
+                    <button class="btn" id="downloadBtn" type="button">📦 打包下载</button>
+                    <button class="btn" id="copyBtn" type="button">复制</button>
+                    <span class="msg" id="copyMsg">已复制到剪贴板</span>
+                </div>
+            </aside>
+        </main>
+        <script src="js/yaml.js"></script>
+        <script src="js/toml.js"></script>
+        <script src="js/cert.js"></script>
+        <script src="js/ech.js"></script>
+        <script src="js/zip.js"></script>
+        <script src="js/simple.js"></script>
+    </body>
+</html>

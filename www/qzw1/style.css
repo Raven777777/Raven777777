@@ -1,0 +1,112 @@
+:root{
+  --bg:#f4f4f2;
+  --fg:#171717;
+  --muted:#a3a39f;
+  --line:#ececea;
+  --line2:#e4e4e1;
+  --accent:#171717;
+  --gap:28px;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  display:flex;align-items:center;justify-content:center;min-height:100dvh;
+  background:var(--bg);color:var(--fg);padding:36px;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.stage{display:flex;align-items:center;justify-content:center;gap:64px;flex-wrap:wrap}
+
+/* ---------- 左：常驻矩阵 ---------- */
+.matrix-wrap{display:flex;align-items:center;justify-content:center}
+.matrix{
+  display:grid;grid-template-columns:repeat(8,1fr);gap:10px;
+  width:min(66vw,620px);min-width:400px;
+  perspective:1000px;
+}
+.cell{
+  aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+  background:#fff;border:1px solid var(--line);border-radius:14px;
+  font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",serif;
+  font-size:32px;font-weight:700;color:#1c1c1c;line-height:1;
+  box-shadow:0 1px 2px rgba(0,0,0,.025);
+  will-change:transform;backface-visibility:hidden;
+}
+
+/* ---------- 右：控制卡 ---------- */
+.panel{
+  width:min(88vw,400px);
+  align-self:stretch;                 /* 高度锁定为左侧矩阵高度 */
+  display:flex;flex-direction:column;justify-content:center;gap:var(--gap);
+  overflow:hidden;
+  background:#fff;border:1px solid var(--line);border-radius:22px;
+  padding:0px 26px 0px;
+  box-shadow:0 24px 60px -34px rgba(0,0,0,.28), 0 1px 2px rgba(0,0,0,.03);
+}
+.head{text-align:center}
+h1{
+  font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",serif;
+  font-size:clamp(36px,4vw,55px);
+  font-weight:600;letter-spacing:.22em;text-indent:.22em;
+  white-space:nowrap;
+  margin:0;color:#111;
+}
+.sub{font-size:11px;color:var(--muted);letter-spacing:.05em;margin:10px 0 0}
+
+.field{position:relative}
+.lbl{position:absolute;top:-15px;left:3px;font-size:10px;color:var(--muted);letter-spacing:.14em;margin:0}
+
+textarea,input{
+  width:100%;border:1px solid var(--line2);border-radius:12px;padding:11px 13px;
+  font-size:14px;outline:none;background:#fcfcfb;color:var(--fg);font-family:inherit;
+  transition:border-color .18s,box-shadow .18s,background .18s;
+}
+/* 精确两行：72 字节左右刚好放下，不出滚动条 */
+textarea{height:74px;resize:none;line-height:1.6;overflow:hidden}
+textarea:focus,input:focus{background:#fff;border-color:#c3c3bf;box-shadow:0 0 0 4px rgba(0,0,0,.035)}
+::placeholder{color:#c6c6c2}
+
+.row{display:flex;gap:10px;margin:0}
+button{
+  flex:1;border:0;border-radius:12px;padding:13px;font-size:14px;font-weight:500;
+  cursor:pointer;background:var(--accent);color:#fff;font-family:inherit;
+  box-shadow:0 2px 6px -2px rgba(0,0,0,.3);
+  transition:opacity .18s,transform .06s;
+}
+button.ghost{background:#fff;color:var(--fg);border:1px solid var(--line2);box-shadow:none}
+button:hover{opacity:.9}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.35;cursor:default}
+
+.result{min-height:112px;overflow-y:auto;display:flex;flex-direction:column}
+.out{
+  padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fcfcfb;
+  font-size:12px;line-height:1.7;color:#3a3a3a;cursor:pointer;
+  word-break:break-all;text-align:center;      /* 自动换行，不出横向滚动条 */
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  transition:background .15s,border-color .15s;
+}
+.out:hover{background:#f7f7f4}
+.out.copied{background:#f0f0ec;border-color:#cfcfca}
+.info{
+  font-size:11px;line-height:2;color:#a8a8a4;text-align:center;
+  letter-spacing:.03em;padding-top:6px;
+}
+.statusline{
+  display:flex;justify-content:center;align-items:center;flex-wrap:wrap;
+  gap:6px 8px;margin-top:auto;padding-top:10px;
+  font-size:11px;color:var(--muted);letter-spacing:.03em;
+}
+.statusline .meta,.statusline .msg{margin:0;min-height:0;font-size:11px;line-height:1.4}
+.statusline .msg:not(:empty)::before{content:"·";margin-right:8px;color:#d5d5d1}
+.msg.err{color:#d24b4b}
+.hidden{display:none}
+
+@media (max-width:860px){
+  body{padding:24px}
+  .stage{flex-direction:column;gap:32px}
+  .matrix{width:min(88vw,400px);min-width:0}
+  .panel{width:min(88vw,400px);align-self:auto}
+  .cell{font-size:26px}
+}

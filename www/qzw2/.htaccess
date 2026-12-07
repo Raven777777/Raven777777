@@ -1,0 +1,13 @@
+# Apache：禁止直接下载数据库及其 WAL 文件
+<FilesMatch "\.(db|db-wal|db-shm|sqlite|sqlite3)$">
+  Require all denied
+</FilesMatch>
+
+<FilesMatch "^qzw\.db">
+  Require all denied
+</FilesMatch>
+
+# 隐藏点文件
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
