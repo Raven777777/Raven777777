@@ -6,7 +6,7 @@
    ========================================================= */
 const FIELD_STEP = 4;
 
-function buildField(W, H, t, cfg) {
+function buildField(W, H, t, cfg, seed) {
   const gw = Math.ceil(W / FIELD_STEP) + 2;
   const gh = Math.ceil(H / FIELD_STEP) + 2;
   const fx = new Float32Array(gw * gh);
@@ -15,12 +15,13 @@ function buildField(W, H, t, cfg) {
   const unit = Math.max(W, H) / cfg.freq;   // 每个噪声格子对应的像素数（各向同性）
   const tz = t * TIME_CELLS;                // t∈[0,1) → z∈[0,T)，首尾闭合
   const oct = cfg.oct, amp = cfg.amp;
+  const sx = seed.x, sy = seed.y;           // 每张图的种子：空间偏移，时间周期不受影响
 
   for (let gy = 0; gy < gh; gy++) {
     const py = gy * FIELD_STEP;
-    const ny = py / unit;
+    const ny = py / unit + sy;
     for (let gx = 0; gx < gw; gx++) {
-      const nx = (gx * FIELD_STEP) / unit;
+      const nx = (gx * FIELD_STEP) / unit + sx;
       const i = gy * gw + gx;
       fx[i] = (fbm(nx + 13.1, ny + 5.7, tz, oct) - 0.5) * 2 * amp;
       fy[i] = (fbm(nx - 21.7, ny + 33.1, tz + 4.0, oct) - 0.5) * 2 * amp;
@@ -29,23 +30,24 @@ function buildField(W, H, t, cfg) {
   return { fx, fy, gw };
 }
 
-/* 位移场只取决于配置和帧号，与图片无关：缓存后在批量导出中复用。
-   上限 1024²、60 帧时约 32 MB。 */
+/* 位移场取决于配置、帧号和种子，同一张图（同一个种子）内缓存复用；
+   批量导出时每张图各建一份，上限 1024²、60 帧时约 32 MB。 */
 let fieldKey = '', fieldCache = [];
-function fieldFor(frameIdx, cfg) {
-  const key = cfg.W + 'x' + cfg.H + '|' + cfg.amp + '|' + cfg.freq + '|' + cfg.oct + '|' + cfg.frames;
+function fieldFor(frameIdx, cfg, seed) {
+  const key = cfg.W + 'x' + cfg.H + '|' + cfg.amp + '|' + cfg.freq + '|' + cfg.oct + '|' +
+              cfg.frames + '|' + seed.x + ',' + seed.y;
   if (key !== fieldKey) { fieldKey = key; fieldCache = []; }
   return fieldCache[frameIdx] ||
-         (fieldCache[frameIdx] = buildField(cfg.W, cfg.H, frameIdx / cfg.frames, cfg));
+         (fieldCache[frameIdx] = buildField(cfg.W, cfg.H, frameIdx / cfg.frames, cfg, seed));
 }
 
 /* =========================================================
    渲染一帧（反向映射 + 双线性采样，预乘 Alpha）
    返回 ImageData，由调用方量化 / 绘制
    ========================================================= */
-function renderFrameTo(frameIdx, cfg, srcBuf) {
+function renderFrameTo(frameIdx, cfg, srcBuf, seed) {
   const W = cfg.W, H = cfg.H;
-  const { fx, fy, gw } = fieldFor(frameIdx, cfg);
+  const { fx, fy, gw } = fieldFor(frameIdx, cfg, seed);
 
   const out = new ImageData(W, H);
   const od = out.data;

@@ -26,6 +26,7 @@ const state = {
   lut: null,
   W: 256,
   H: 256,
+  seed: { x: 0, y: 0 },   // 预览图的噪声种子（载入时随机，每张图独立）
   playing: true,
   exporting: false,
 };
@@ -119,7 +120,7 @@ function previewLoop(now) {
   lastTime = now;
 
   frameIdx %= cfg.frames;                  // 帧数刚被调小时先归位
-  showQuantized(cfg, renderFrameTo(frameIdx, cfg, state.srcBuf));
+  showQuantized(cfg, renderFrameTo(frameIdx, cfg, state.srcBuf, state.seed));
   frameIdx = (frameIdx + 1) % cfg.frames;
 }
 requestAnimationFrame(previewLoop);
@@ -141,7 +142,7 @@ function redrawStatic() {
   if (!state.srcBuf) return;
   const cfg = getCfg();
   frameIdx %= cfg.frames;
-  showQuantized(cfg, renderFrameTo(frameIdx, cfg, state.srcBuf));
+  showQuantized(cfg, renderFrameTo(frameIdx, cfg, state.srcBuf, state.seed));
 }
 
 /* =========================================================
@@ -180,10 +181,12 @@ function loadFiles(files) {
     img.src = url;
   }))).then(() => {
     const items = loaded.filter(Boolean);
-    if (!items.length) return status('图片载入失败', 'err');
+    if (!items.length) return status(t('loadFail'), 'err');
 
     state.items = items;
     state.img = items[0].img;
+    items.forEach(it => { it.seed = { x: Math.random() * 1024, y: Math.random() * 1024 }; });
+    state.seed = items[0].seed;
 
     // 默认输出尺寸 = 第一张图的尺寸（上限 1024）
     const maxDim = 1024;
@@ -203,12 +206,12 @@ function loadFiles(files) {
     preview.style.display = 'block';
     stage.classList.add('bordered');
     $('exportBtn').disabled = false;
-    $('exportBtn').textContent = items.length > 1 ? `批量导出 ${items.length} 张 GIF` : '导出透明 GIF';
+    $('exportBtn').textContent = items.length > 1 ? t('exportN', items.length) : t('export');
 
     redrawStatic();
     status(items.length > 1
-      ? `已载入 ${items.length} 张图片（预览第 1 张）`
-      : '已载入：' + items[0].name, 'ok');
+      ? t('loadedN', items.length)
+      : t('loadedOne', items[0].name), 'ok');
   });
 }
 
@@ -238,7 +241,7 @@ bindSlider('fps',  'fpsV',  '',    0);
 const colorsEl = $('colors'), colorsV = $('colorsV');
 let colorsRaf = 0;
 const updColors = () => {
-  colorsV.textContent = colorsEl.value === '255' ? '原彩' : colorsEl.value;
+  colorsV.textContent = colorsEl.value === '255' ? t('originalColors') : colorsEl.value;
   if (!state.srcBuf || colorsRaf) return;
   colorsRaf = requestAnimationFrame(() => {
     colorsRaf = 0;
@@ -266,7 +269,8 @@ function setLinked(v) {
   linked = v;
   $('linkBtn').classList.toggle('off', !v);
   $('linkBtn').setAttribute('aria-pressed', String(v));
-  $('linkBtn').title = v ? '已锁定宽高比例' : '已解锁，宽高独立';
+  $('linkBtn').title = t(v ? 'linkLocked' : 'linkUnlocked');
+  $('linkBtn').setAttribute('aria-label', $('linkBtn').title);
 }
 function relink(axis) {
   if (!linked) return;
@@ -302,7 +306,7 @@ $('oh').addEventListener('change', () => { relink('h'); syncSize(); redrawStatic
 
 $('playBtn').addEventListener('click', () => {
   state.playing = !state.playing;
-  $('playBtn').textContent = state.playing ? '暂停预览' : '播放预览';
+  $('playBtn').textContent = t(state.playing ? 'pause' : 'play');
   if (!state.playing) redrawStatic();
 });
 
@@ -327,9 +331,9 @@ $('exportBtn').addEventListener('click', async () => {
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       const srcBuf = sourceBuffer(it.img, cfg.W, cfg.H);   // 每张图自己的缓冲区
-      const tag = many ? `第 ${i + 1}/${items.length} 张：` : '';
+      const tag = many ? t('imageN', i + 1, items.length) : '';
 
-      status(tag + '正在构建调色板…');
+      status(tag + t('palette'));
       await sleep(16);
 
       // 全局调色板（从源图取色，最多 cfg.colors 色，索引 255 留给透明）
@@ -337,9 +341,11 @@ $('exportBtn').addEventListener('click', async () => {
       const lut = buildLUT(palette);
       const writer = new GifWriter(cfg.W, cfg.H, palette, TRANSPARENT_INDEX, delayCs, 0);
 
+      // 随机播放头：循环旋转帧序，步长/周期不变，首尾依然无缝
+      const start = Math.floor(Math.random() * total);
       for (let f = 0; f < total; f++) {
-        writer.addFrame(quantize(renderFrameTo(f, cfg, srcBuf), lut, TRANSPARENT_INDEX));
-        status(`${tag}渲染并编码  ${f + 1} / ${total} 帧…`);
+        writer.addFrame(quantize(renderFrameTo((f + start) % total, cfg, srcBuf, it.seed), lut, TRANSPARENT_INDEX));
+        status(tag + t('encoding', f + 1, total));
         await yieldNow();   // 让出主线程，保持界面响应
       }
 
@@ -353,16 +359,16 @@ $('exportBtn').addEventListener('click', async () => {
     }
 
     if (many) {
-      status('正在打包 ZIP…');
+      status(t('packing'));
       await sleep(16);
       saveBlob(new Blob([zipStore(packed)], { type: 'application/zip' }), `noise-batch-${items.length}.zip`);
-      status(`✓ 导出完成：${items.length} 张 GIF（${cfg.W}×${cfg.H}，${total} 帧），已打包 ZIP`, 'ok');
+      status(t('doneN', items.length, cfg.W, cfg.H, total), 'ok');
     } else {
-      status(`✓ 导出完成：${cfg.W}×${cfg.H}，${total} 帧，${(bytesTotal / 1024).toFixed(1)} KB`, 'ok');
+      status(t('doneOne', cfg.W, cfg.H, total, (bytesTotal / 1024).toFixed(1)), 'ok');
     }
   } catch (err) {
     console.error(err);
-    status('导出失败：' + err.message, 'err');
+    status(t('fail', err.message), 'err');
   } finally {
     state.exporting = false;
     $('exportBtn').disabled = false;
