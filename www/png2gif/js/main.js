@@ -13,13 +13,13 @@ const TRANSPARENT_INDEX = 255;
    应用状态 / DOM
    ========================================================= */
 const preview = $('preview');
-const emptyEl = $('empty');
 const stage   = $('stage');
 const mainEl  = document.querySelector('main');
 const pctx    = preview.getContext('2d');
 
 const state = {
   img: null,
+  demoImg: null,       // 未载入图片时的示例图
   items: [],           // 批量：所有待导出的 {name, img}
   srcBuf: null,        // (W+2)×(H+2) 的 ImageData，四周各留 1px 透明边
   palette: null,       // 预览用调色板，与导出的一致
@@ -69,7 +69,7 @@ function syncSize() {
   state.W = W; state.H = H;
   preview.width = W;
   preview.height = H;
-  if (state.img) prepareSource();
+  if (state.img || state.demoImg) prepareSource();
 }
 
 /* ---------- 把原图按 contain 方式画进带 1px 边框的缓冲区 ---------- */
@@ -94,8 +94,9 @@ function sourceBuffer(img, W, H) {
 }
 
 function prepareSource() {
-  if (!state.img) return;
-  state.srcBuf = sourceBuffer(state.img, state.W, state.H);
+  const img = state.img || state.demoImg;
+  if (!img) return;
+  state.srcBuf = sourceBuffer(img, state.W, state.H);
   buildPalette();
 }
 
@@ -124,6 +125,17 @@ function previewLoop(now) {
   frameIdx = (frameIdx + 1) % cfg.frames;
 }
 requestAnimationFrame(previewLoop);
+
+/* 未载入图片时：左侧示例图，右侧按当前参数实时预览 */
+const demoSrc = $('demoSrc');
+function startDemo() {
+  state.demoImg = demoSrc;
+  state.seed = { x: Math.random() * 1024, y: Math.random() * 1024 };
+  prepareSource();
+  redrawStatic();
+}
+if (demoSrc.complete && demoSrc.naturalWidth) startDemo();
+else demoSrc.addEventListener('load', startDemo, { once: true });
 
 /* 预览按导出的调色板量化，所见即所得（透明像素也用 GIF 的 1-bit 透明） */
 function showQuantized(cfg, img) {
@@ -202,8 +214,7 @@ function loadFiles(files) {
     syncSize();
     setZoom(1);
 
-    emptyEl.style.display = 'none';
-    preview.style.display = 'block';
+    document.body.classList.add('loaded');
     stage.classList.add('bordered');
     $('exportBtn').disabled = false;
     $('exportBtn').textContent = items.length > 1 ? t('exportN', items.length) : t('export');
@@ -255,7 +266,7 @@ updColors();
 /* 安全边界：重建源缓冲区（rAF 合并，避免拖动区间反复 getImageData） */
 let safeRaf = 0;
 bindSlider('safe', 'safeV', ' px', 0, () => {
-  if (!state.img || safeRaf) return;
+  if (!state.srcBuf || safeRaf) return;
   safeRaf = requestAnimationFrame(() => {
     safeRaf = 0;
     prepareSource();
@@ -290,7 +301,7 @@ function setZoom(z, ox, oy) {
 }
 
 mainEl.addEventListener('wheel', e => {
-  if (innerWidth <= 700 || !state.srcBuf) return;
+  if (innerWidth <= 700 || !state.img) return;
   e.preventDefault();
   const r = stage.getBoundingClientRect();
   setZoom(zoom * Math.exp(-e.deltaY * 0.0015),
