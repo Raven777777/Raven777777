@@ -7,6 +7,6 @@
 ### Languages and Tools:
  <img src="src/gif/ds.gif" width="50"> <img src="src/gif/css.gif" width="50"> <img src="src/gif/html5.gif" width="50"> <img src="src/gif/js.gif" width="50"> <img src="src/gif/py.gif" width="50"> <img src="src/gif/rust.gif" width="50"> <img src="src/gif/pi.gif" width="50">
 
- All this icon from https://simpleicons.org
+ All thess icon from https://simpleicons.org
 
  ***Want the same icon animation？ See https://love4z.cn/2233/png2gif***
