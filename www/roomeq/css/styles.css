@@ -1,0 +1,95 @@
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #111214;
+  color: #ECEEF2;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #0C0D0F; }
+::-webkit-scrollbar-thumb { background: #2A2D32; border-radius: 1px; }
+::-webkit-scrollbar-thumb:hover { background: #3E434B; }
+
+/* 德国工业风：矩形精密推子滑块 */
+.h-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.h-slider::-webkit-slider-runnable-track {
+  height: 2px;
+  background: #2A2D32;
+  border-radius: 0;
+}
+.h-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 14px;
+  width: 8px;
+  border-radius: 1px;
+  background: #ECEEF2;
+  border: 1px solid #0C0D0F;
+  margin-top: -6px;
+  transition: background-color 0.12s ease, transform 0.1s ease;
+}
+.h-slider:hover::-webkit-slider-thumb {
+  background: #FF5500;
+}
+.h-slider:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* 13 段垂直推子 */
+.v-slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 18px;
+  height: 82px;
+  accent-color: #FF5500;
+  cursor: pointer;
+}
+
+/* 精密仪器凹槽输入框统一焦点态 */
+.inst-input {
+  background-color: #0C0D0F;
+  border: 1px solid #2A2D32;
+  border-radius: 2px;
+  color: #ECEEF2;
+  transition: border-color 0.12s ease;
+}
+.inst-input:focus {
+  outline: none;
+  border-color: #FF5500;
+}
+
+/* 示波器四角刻度装饰 */
+.scope-frame {
+  position: relative;
+}
+.scope-frame::before,
+.scope-frame::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+  z-index: 10;
+}
+.scope-frame::before {
+  top: 0; left: 0;
+  border-top: 1px solid #5A606B;
+  border-left: 1px solid #5A606B;
+}
+.scope-frame::after {
+  bottom: 0; right: 0;
+  border-bottom: 1px solid #5A606B;
+  border-right: 1px solid #5A606B;
+}

@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROOM EQ STUDIO // 声学扫频与参量均衡校准</title>
+  <link rel="stylesheet" href="css/tailwind.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-braun/30 selection:text-white">
+
+  <!-- 顶部工业铭牌导航栏 -->
+  <header class="border-b border-hairline bg-panel sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-12 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-6 h-6 rounded-[2px] bg-braun flex items-center justify-center shrink-0">
+          <svg class="w-3.5 h-3.5 text-chassis" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="square" stroke-linejoin="miter" d="M3 13h2.5l2-7 3.5 13 3-9 2 3H21" />
+          </svg>
+        </div>
+        <div class="flex items-baseline gap-2.5">
+          <h1 class="text-xs sm:text-sm font-semibold tracking-[0.06em] uppercase text-ink">Room EQ Studio</h1>
+          <span class="hidden sm:inline text-[10px] font-mono uppercase tracking-[0.12em] text-inkDim">Acoustic Calibration Unit</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="hidden md:inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-inkMuted">
+          <span class="w-1.5 h-1.5 bg-calGreen inline-block"></span>
+          DSP READY
+        </span>
+        <button id="btnLoadDemo" type="button" class="px-3 py-1.5 rounded-[2px] text-[11px] font-mono uppercase tracking-wider bg-well hover:bg-hairline text-ink border border-hairline hover:border-hairlineHi transition flex items-center gap-2">
+          <span class="w-1.5 h-1.5 bg-braun inline-block"></span>
+          加载示例数据
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-1.5 pointer-events-none"></div>
+
+  <!-- 主工作区：12 列建筑网格 -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+
+    <!-- 左侧控制列 (4 cols) -->
+    <div class="lg:col-span-4 flex flex-col gap-3.5">
+
+      <!-- 01. 扫频发生器 -->
+      <section class="bg-panel border border-hairline rounded-[2px] p-4">
+        <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-hairline">
+          <h2 class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink flex items-center gap-2">
+            <span class="font-mono text-braun">01</span>
+            扫频发生器
+          </h2>
+          <span class="text-[10px] text-inkDim font-mono uppercase tracking-wider">ESS · PCM 16-BIT</span>
+        </div>
+
+        <p class="text-[11px] leading-relaxed text-inkMuted mb-3">
+          生成对数指数扫频（ESS），通过待测音箱播放并用麦克风录制完整扫频。
+        </p>
+
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div>
+            <label for="sweepStartFreq" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">起始频率 (Hz)</label>
+            <input id="sweepStartFreq" type="number" min="10" max="2000" value="20" class="w-full inst-input px-2.5 py-1.5 font-mono tabular-nums text-xs" />
+          </div>
+          <div>
+            <label for="sweepEndFreq" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">结束频率 (Hz)</label>
+            <input id="sweepEndFreq" type="number" min="100" max="22000" value="20000" class="w-full inst-input px-2.5 py-1.5 font-mono tabular-nums text-xs" />
+          </div>
+          <div>
+            <label for="sweepDuration" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">扫频时长 (S)</label>
+            <input id="sweepDuration" type="number" min="2" max="15" step="1" value="10" class="w-full inst-input px-2.5 py-1.5 font-mono tabular-nums text-xs" />
+          </div>
+          <div>
+            <label for="sweepSampleRate" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">采样率 (FS)</label>
+            <select id="sweepSampleRate" class="w-full inst-input px-2 py-1.5 font-mono tabular-nums text-xs">
+              <option value="44100">44.1 kHz</option>
+              <option value="48000" selected>48.0 kHz</option>
+            </select>
+          </div>
+          <div class="col-span-2 pt-0.5">
+            <div class="flex items-center justify-between mb-1">
+              <label for="sweepLevel" class="text-[10px] font-mono uppercase tracking-wider text-inkMuted">信号电平 (dBFS)</label>
+              <span id="sweepLevelValue" class="font-mono tabular-nums text-[11px] text-braun font-medium">-12 dB</span>
+            </div>
+            <input id="sweepLevel" type="range" min="-30" max="-6" step="1" value="-12" class="h-slider w-full" />
+          </div>
+        </div>
+
+        <div class="mt-3.5 flex flex-wrap gap-2">
+          <button id="btnGenerateSweep" type="button" class="px-3 py-1.5 rounded-[2px] text-[11px] font-semibold uppercase tracking-wider bg-braun hover:bg-[#FF6B1A] text-chassis transition">
+            生成扫频
+          </button>
+          <button id="btnDownloadSweep" type="button" disabled class="px-3 py-1.5 rounded-[2px] text-[11px] font-mono uppercase tracking-wider bg-well hover:bg-hairline text-ink border border-hairline disabled:opacity-35 disabled:cursor-not-allowed transition">
+            下载 WAV
+          </button>
+          <button id="btnUseSweepStimulus" type="button" disabled class="px-3 py-1.5 rounded-[2px] text-[11px] font-mono uppercase tracking-wider bg-well hover:bg-hairline text-ink border border-hairline disabled:opacity-35 disabled:cursor-not-allowed transition">
+            设为参考激励
+          </button>
+        </div>
+
+        <p id="sweepStatus" class="mt-2.5 text-[10px] font-mono leading-relaxed text-inkMuted" aria-live="polite">
+          DEFAULT: 20 Hz–20 kHz · 10s · 48 kHz · -12 dBFS
+        </p>
+        <p class="mt-1.5 text-[10px] leading-relaxed text-inkDim border-l-2 border-braun/60 pl-2">
+          测量时避免削波，关闭系统自动增益、降噪与回声消除，请从低音量开始。
+        </p>
+      </section>
+
+      <!-- 02. 测量录音导入 -->
+      <section class="bg-panel border border-hairline rounded-[2px] p-4">
+        <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-hairline">
+          <h2 class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink flex items-center gap-2">
+            <span class="font-mono text-cyanScope">02</span>
+            测量录音导入
+          </h2>
+          <span id="audioStatusBadge" class="text-[10px] font-mono uppercase tracking-wider text-inkMuted">IDLE</span>
+        </div>
+
+        <div class="space-y-2.5">
+          <div id="dropResponse" class="relative border border-dashed border-hairlineHi hover:border-cyanScope bg-well rounded-[2px] p-2.5 transition cursor-pointer">
+            <input type="file" id="inputResponse" accept=".wav,audio/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-medium text-ink truncate" id="labelResponse">现场录音 WAV <span class="text-cyanScope font-mono text-[10px]">*REQ</span></p>
+                <p class="text-[10px] font-mono text-inkDim truncate mt-0.5" id="subResponse">点击或拖拽录制的扫频 WAV</p>
+              </div>
+              <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-[2px] bg-panel border border-hairline text-inkMuted shrink-0">LOAD</span>
+            </div>
+          </div>
+
+          <div id="dropStimulus" class="relative border border-dashed border-hairline hover:border-braun bg-well/70 rounded-[2px] p-2.5 transition cursor-pointer">
+            <input type="file" id="inputStimulus" accept=".wav,audio/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-medium text-inkMuted truncate" id="labelStimulus">原始激励 WAV <span class="text-inkDim font-mono text-[10px]">OPT</span></p>
+                <p class="text-[10px] font-mono text-inkDim truncate mt-0.5" id="subStimulus">用于反卷积；缺省时仅作快速估算</p>
+              </div>
+              <button id="btnClearStimulus" type="button" class="hidden text-[10px] font-mono uppercase px-2 py-0.5 rounded-[2px] bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 z-10 shrink-0">CLR</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-0.5">
+            <div>
+              <label for="selMeasureChannel" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">录音声道</label>
+              <select id="selMeasureChannel" class="w-full inst-input px-2 py-1.5 text-[11px] font-mono">
+                <option value="left" selected>L (左)</option>
+                <option value="right">R (右)</option>
+                <option value="mix">MIX</option>
+              </select>
+            </div>
+            <div>
+              <label for="selSmoothing" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">平滑算法</label>
+              <select id="selSmoothing" class="w-full inst-input px-2 py-1.5 text-[11px] font-mono">
+                <option value="var" selected>Var 可变</option>
+                <option value="1/6">1/6 Oct</option>
+                <option value="1/12">1/12 Oct</option>
+                <option value="none">RAW 无</option>
+              </select>
+            </div>
+            <div>
+              <label for="selNormFreq" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">0dB 基准</label>
+              <select id="selNormFreq" class="w-full inst-input px-2 py-1.5 text-[11px] font-mono">
+                <option value="500" selected>500 Hz</option>
+                <option value="1000">1000 Hz</option>
+                <option value="avg">300–2k AVG</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03. 目标曲线 -->
+      <section class="bg-panel border border-hairline rounded-[2px] p-4">
+        <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-hairline">
+          <h2 class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink flex items-center gap-2">
+            <span class="font-mono text-braun">03</span>
+            目标曲线
+          </h2>
+          <div class="flex items-center gap-2.5">
+            <span id="customBadge" class="hidden text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded-[2px] bg-braun/15 text-braun border border-braun/40">CUSTOM</span>
+            <button id="btnToggleTxtModal" type="button" class="text-[10px] font-mono uppercase tracking-wider text-inkMuted hover:text-braun underline underline-offset-4 transition">
+              TXT I/O
+            </button>
+          </div>
+        </div>
+
+        <p class="text-[10px] leading-relaxed text-inkDim mb-2.5">
+          Harman 风格参考模板，可按音箱、房间及听音偏好调整。
+        </p>
+
+        <div class="grid grid-cols-2 gap-2 mb-2.5">
+          <button type="button" data-preset="standard" class="preset-btn px-2.5 py-2 rounded-[2px] text-left border border-braun bg-braun/10 text-ink transition">
+            <div class="text-[11px] font-semibold">Harman 风格参考</div>
+            <div class="text-[10px] text-braun font-mono tabular-nums mt-0.5">+4.5 dB LOW</div>
+          </button>
+          <button type="button" data-preset="cinema" class="preset-btn px-2.5 py-2 rounded-[2px] text-left border border-hairline bg-well hover:border-hairlineHi text-inkMuted transition">
+            <div class="text-[11px] font-semibold">影院重低音</div>
+            <div class="text-[10px] text-inkDim font-mono tabular-nums mt-0.5">+6.5 dB LOW</div>
+          </button>
+          <button type="button" data-preset="nearfield" class="preset-btn px-2.5 py-2 rounded-[2px] text-left border border-hairline bg-well hover:border-hairlineHi text-inkMuted transition">
+            <div class="text-[11px] font-semibold">近场桌面监听</div>
+            <div class="text-[10px] text-inkDim font-mono tabular-nums mt-0.5">+2.5 dB LOW</div>
+          </button>
+          <button type="button" data-preset="flat" class="preset-btn px-2.5 py-2 rounded-[2px] text-left border border-hairline bg-well hover:border-hairlineHi text-inkMuted transition">
+            <div class="text-[11px] font-semibold">平直参考</div>
+            <div class="text-[10px] text-inkDim font-mono tabular-nums mt-0.5">0.0 dB FLAT</div>
+          </button>
+        </div>
+
+        <button id="btnToggleSliders" type="button" class="w-full py-1.5 px-2.5 rounded-[2px] bg-well hover:bg-hairline/50 border border-hairline text-[10px] font-mono uppercase tracking-wider text-inkMuted flex items-center justify-between transition">
+          <span>13-BAND TARGET FADERS (dB)</span>
+          <svg id="iconSlidersChevron" class="w-3.5 h-3.5 text-inkDim transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+
+        <div id="slidersDrawer" class="hidden mt-2 bg-well border border-hairline rounded-[2px] p-2 overflow-x-auto">
+          <div id="targetSlidersContainer" class="grid gap-1 min-w-[360px]" style="grid-template-columns: repeat(13, minmax(0, 1fr));"></div>
+        </div>
+      </section>
+
+      <!-- 04. PEQ 求解器限制 -->
+      <section class="bg-panel border border-hairline rounded-[2px] p-4">
+        <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-hairline">
+          <h2 class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink flex items-center gap-2">
+            <span class="font-mono text-calGreen">04</span>
+            PEQ 求解器限制
+          </h2>
+          <button id="btnRecalcPEQ" type="button" class="text-[10px] font-mono uppercase tracking-wider px-2.5 py-1 rounded-[2px] bg-well text-calGreen hover:bg-calGreen hover:text-chassis border border-calGreen/40 transition">
+            RECALCULATE
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div>
+            <label for="cfgMinFreq" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">最低频率 (Hz)</label>
+            <input type="number" id="cfgMinFreq" value="25" min="15" max="200" class="w-full inst-input px-2.5 py-1.5 font-mono tabular-nums text-xs" />
+          </div>
+          <div>
+            <label for="cfgMaxFreq" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">最高频率 (Hz)</label>
+            <select id="cfgMaxFreq" class="w-full inst-input px-2 py-1.5 font-mono tabular-nums text-xs">
+              <option value="300">300 Hz (驻波)</option>
+              <option value="500" selected>500 Hz (推荐)</option>
+              <option value="1000">1000 Hz (中低)</option>
+              <option value="2000">2000 Hz (人声)</option>
+              <option value="16000">16000 Hz (全频)</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfgFilterCount" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">PEQ 段数</label>
+            <select id="cfgFilterCount" class="w-full inst-input px-2 py-1.5 font-mono tabular-nums text-xs">
+              <option value="5">5 BANDS</option>
+              <option value="6">6 BANDS</option>
+              <option value="8" selected>8 BANDS (STD)</option>
+              <option value="10">10 BANDS</option>
+              <option value="12">12 BANDS</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfgMaxBoost" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">最大增益 BOOST</label>
+            <select id="cfgMaxBoost" class="w-full inst-input px-2 py-1.5 font-mono tabular-nums text-xs">
+              <option value="0" selected>0.0 dB (仅削峰)</option>
+              <option value="2">+2.0 dB (谨慎)</option>
+              <option value="3">+3.0 dB (适度)</option>
+              <option value="6">+6.0 dB (激进)</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfgMaxCut" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">最大衰减 CUT (dB)</label>
+            <input type="number" id="cfgMaxCut" value="12" min="1" max="24" class="w-full inst-input px-2.5 py-1.5 font-mono tabular-nums text-xs" />
+          </div>
+          <div>
+            <label for="cfgMaxQ" class="block text-[10px] font-mono uppercase tracking-wider text-inkMuted mb-1">最大 Q 值</label>
+            <input type="number" id="cfgMaxQ" value="8.0" min="1" max="15" step="0.5" class="w-full inst-input px-2.5 py-1.5 font-mono tabular-nums text-xs" />
+          </div>
+        </div>
+        <p class="mt-2.5 text-[10px] leading-relaxed text-inkDim">
+          建议优先使用 0 dB 增益上限以削减驻波峰为主；深凹陷多由相位抵消引起，强行提升会损失动态余量。
+        </p>
+      </section>
+    </div>
+
+    <!-- 右侧分析仪、A/B 试听与参数列 (8 cols) -->
+    <div class="lg:col-span-8 flex flex-col gap-3.5">
+
+      <!-- 频响分析仪视窗 -->
+      <section class="bg-panel border border-hairline rounded-[2px] p-4 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-hairline">
+          <div class="flex flex-wrap items-center gap-4 text-[11px] font-mono uppercase tracking-wider">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" id="chkShowMeasured" checked class="accent-cyanScope rounded-none" />
+              <span class="w-3 h-0.5 bg-cyanScope inline-block"></span>
+              <span class="text-ink">实测</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" id="chkShowTarget" checked class="accent-braun rounded-none" />
+              <span class="w-3 h-0.5 border-t-2 border-dashed border-braun inline-block"></span>
+              <span class="text-ink">目标</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" id="chkShowPredicted" checked class="accent-calGreen rounded-none" />
+              <span class="w-3 h-0.5 bg-calGreen inline-block"></span>
+              <span class="text-ink">校正预测</span>
+            </label>
+          </div>
+
+          <div id="hoverReadout" class="text-[11px] font-mono tabular-nums bg-well border border-hairline px-2.5 py-1 rounded-[2px] text-inkMuted flex flex-wrap items-center gap-3">
+            <span>F: <strong id="readoutFreq" class="text-ink">--</strong></span>
+            <span>RAW: <strong id="readoutMeasured" class="text-cyanScope">--</strong></span>
+            <span>TGT: <strong id="readoutTarget" class="text-braun">--</strong></span>
+            <span>PRED: <strong id="readoutPredicted" class="text-calGreen">--</strong></span>
+          </div>
+        </div>
+
+        <div id="canvasWrapper" class="scope-frame relative w-full h-[320px] sm:h-[360px] bg-well rounded-[2px] border border-hairline overflow-hidden">
+          <canvas id="freqCanvas" class="block w-full h-full cursor-crosshair"></canvas>
+          <div id="emptyOverlay" class="absolute inset-0 bg-well/90 flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-8 h-8 border border-hairlineHi bg-panel flex items-center justify-center mb-3 rounded-[2px]">
+              <span class="w-2 h-2 bg-braun"></span>
+            </div>
+            <h3 class="text-xs font-mono uppercase tracking-[0.12em] text-ink mb-1.5">Awaiting Sweep Measurement</h3>
+            <p class="text-xs text-inkMuted max-w-md mb-4 leading-relaxed">
+              导入现场录制的扫频 WAV（建议配合原始参考激励以进行精确反卷积），或直接加载内置客厅驻波示例数据。
+            </p>
+            <button id="btnEmptyDemo" type="button" class="px-4 py-2 rounded-[2px] text-[11px] font-semibold uppercase tracking-wider bg-braun hover:bg-[#FF6B1A] text-chassis transition">
+              加载示例数据
+            </button>
+          </div>
+        </div>
+
+        <!-- 遥测统计栏 -->
+        <div class="mt-3 grid grid-cols-3 gap-2.5">
+          <div class="bg-well border border-hairline rounded-[2px] py-2 px-3 flex items-baseline justify-between">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-inkMuted">校正前 RMSE</span>
+            <span id="statBeforeRmse" class="text-sm font-mono tabular-nums font-semibold text-cyanScope">-- dB</span>
+          </div>
+          <div class="bg-well border border-hairline rounded-[2px] py-2 px-3 flex items-baseline justify-between">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-inkMuted">校正后 RMSE</span>
+            <span id="statAfterRmse" class="text-sm font-mono tabular-nums font-semibold text-calGreen">-- dB</span>
+          </div>
+          <div class="bg-well border border-hairline rounded-[2px] py-2 px-3 flex items-baseline justify-between">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-inkMuted">偏差改善</span>
+            <span id="statImprovement" class="text-sm font-mono tabular-nums font-semibold text-braun">-- %</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- A/B 实时试听对比单元 -->
+      <section class="bg-panel border border-hairline rounded-[2px] p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-hairline">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink flex items-center gap-2">
+              <span class="font-mono text-inkMuted">A/B</span>
+              实时试听对比
+            </h2>
+            <span class="hidden sm:inline text-[10px] font-mono text-inkDim">[SPACE] 播放 · [B] 切换</span>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-inkMuted cursor-pointer select-none">
+            <input type="checkbox" id="chkAutoHeadroom" checked class="accent-calGreen rounded-none" />
+            <span>AUTO HEADROOM 防削波</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
+          <div id="dropAudition" class="md:col-span-5 relative border border-dashed border-hairlineHi hover:border-braun bg-well rounded-[2px] px-3 py-2 transition cursor-pointer flex flex-col justify-center">
+            <input type="file" id="inputAudition" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+            <p id="labelAudition" class="text-xs font-medium text-ink truncate">点击或拖入试听音乐</p>
+            <p id="subAudition" class="text-[10px] font-mono text-inkDim truncate mt-0.5">WAV / MP3 / FLAC / M4A</p>
+          </div>
+
+          <div class="md:col-span-7 grid grid-cols-2 gap-1 bg-well p-1 rounded-[2px] border border-hairline">
+            <button id="btnModeBypass" type="button" class="py-1.5 px-2.5 rounded-[1px] text-[11px] font-mono uppercase tracking-wider transition flex items-center justify-center gap-2 bg-hairline text-ink">
+              <span class="w-1.5 h-1.5 bg-inkMuted inline-block"></span>
+              <span>BYPASS · 原声</span>
+            </button>
+            <button id="btnModeActive" type="button" class="py-1.5 px-2.5 rounded-[1px] text-[11px] font-mono uppercase tracking-wider transition flex items-center justify-center gap-2 text-inkDim hover:text-ink">
+              <span class="w-1.5 h-1.5 bg-calGreen inline-block"></span>
+              <span>EQ ON · 校准</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-2.5 bg-well border border-hairline rounded-[2px] px-3 py-2 flex flex-wrap items-center gap-3">
+          <button id="btnAuditionPlay" type="button" disabled class="w-7 h-7 rounded-[2px] bg-panel border border-hairline disabled:opacity-35 hover:border-braun hover:text-braun text-ink flex items-center justify-center transition shrink-0" title="播放/暂停 (Space)">
+            <svg id="iconPlay" class="w-3.5 h-3.5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="iconPause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+
+          <button id="btnAuditionLoop" type="button" class="px-2 py-0.5 rounded-[2px] text-[10px] font-mono uppercase border border-calGreen/50 bg-calGreen/10 text-calGreen transition shrink-0">
+            LOOP
+          </button>
+
+          <div class="flex-1 min-w-[120px] flex items-center gap-2.5">
+            <span id="auditionCurrentTime" class="text-[11px] font-mono tabular-nums text-inkMuted w-9 text-right">0:00</span>
+            <input type="range" id="auditionSeek" min="0" max="100" step="0.1" value="0" disabled class="h-slider flex-1" />
+            <span id="auditionDuration" class="text-[11px] font-mono tabular-nums text-inkMuted w-9">0:00</span>
+          </div>
+
+          <div class="flex items-center gap-2.5 shrink-0">
+            <canvas id="miniMeterCanvas" width="48" height="18" class="rounded-[1px] bg-panel border border-hairline"></canvas>
+            <input type="range" id="auditionVolume" min="0" max="1" step="0.01" value="0.85" class="h-slider w-16" title="音量" />
+          </div>
+        </div>
+        <audio id="auditionAudioEl" crossorigin="anonymous" loop class="hidden"></audio>
+      </section>
+
+      <!-- PEQ 参数输出表 -->
+      <section class="bg-panel border border-hairline rounded-[2px] p-4 flex-1 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-hairline">
+          <h2 class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink flex items-center gap-2">
+            <span class="font-mono text-calGreen">EQ</span>
+            PEQ 参数 (Equalizer APO / Peace)
+          </h2>
+          <div class="flex items-center gap-2">
+            <button id="btnCopyAPO" type="button" class="px-3 py-1.5 rounded-[2px] text-[11px] font-semibold uppercase tracking-wider bg-calGreen hover:bg-emerald-400 text-chassis transition">
+              复制配置
+            </button>
+            <button id="btnDownloadTxt" type="button" class="px-3 py-1.5 rounded-[2px] text-[11px] font-mono uppercase tracking-wider bg-well hover:bg-hairline text-ink border border-hairline transition">
+              下载 TXT
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-hairline rounded-[2px] bg-well">
+          <table class="w-full text-left border-collapse text-xs font-mono tabular-nums">
+            <thead>
+              <tr class="border-b border-hairline text-[10px] uppercase tracking-wider text-inkMuted bg-panel">
+                <th class="py-2 px-3 font-medium">#</th>
+                <th class="py-2 px-3 font-medium">TYPE</th>
+                <th class="py-2 px-3 font-medium">FC (Hz)</th>
+                <th class="py-2 px-3 font-medium">GAIN (dB)</th>
+                <th class="py-2 px-3 font-medium">Q</th>
+                <th class="py-2 px-3 font-medium text-right font-sans">作用</th>
+              </tr>
+            </thead>
+            <tbody id="peqTableBody" class="divide-y divide-hairline/60 text-ink">
+              <tr>
+                <td colspan="6" class="py-6 text-center text-inkDim font-sans text-xs">暂无数据，请先导入音频或加载示例</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- REW TXT 导入导出弹窗 -->
+  <div id="txtModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-panel border border-hairlineHi rounded-[2px] max-w-md w-full p-5">
+      <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-hairline">
+        <h3 class="text-xs font-mono uppercase tracking-[0.1em] text-ink">REW TARGET CURVE (Hz &nbsp; dB)</h3>
+        <button id="btnCloseTxtModal" type="button" class="text-inkMuted hover:text-ink transition" aria-label="关闭">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="text-[11px] text-inkMuted mb-2.5">粘贴或编辑两列数值（频率 增益），点击应用即可更新目标曲线：</p>
+      <textarea id="txtCurveEditor" rows="10" class="w-full inst-input p-3 font-mono tabular-nums text-xs"></textarea>
+      <div class="flex justify-end gap-2 mt-4">
+        <button id="btnCopyTargetTxt" type="button" class="px-3 py-1.5 rounded-[2px] text-[11px] font-mono uppercase tracking-wider bg-well hover:bg-hairline text-ink border border-hairline transition">复制文本</button>
+        <button id="btnApplyTargetTxt" type="button" class="px-3 py-1.5 rounded-[2px] text-[11px] font-semibold uppercase tracking-wider bg-braun hover:bg-[#FF6B1A] text-chassis transition">应用到曲线</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/dsp.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/controller.js"></script>
+</body>
+</html>
