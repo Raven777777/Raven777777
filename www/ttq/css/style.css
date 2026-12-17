@@ -1,0 +1,32 @@
+:root { --ink: #9fe8c4; --glow: rgba(80,255,190,.35); --dim: #6f8a84; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden; background: #05060a;
+  display: flex; justify-content: center; align-items: center; gap: 2.5vw;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+}
+
+/* 左栏: 尺寸由 JS 按 dpr 对齐到整格 (见 resize), 所以这里只管发光。
+   flex:none 很要紧 —— 被压扁就会把 1:2 的字符格抻变形。 */
+#field { display: block; flex: none; filter: drop-shadow(0 0 6px var(--glow)); }
+
+/* 右栏: 字号只跟视口走。min() 里任何一项变小都只会让行数变少, 不会溢出;
+   真要溢出还有 fitDoc() 兜底。 */
+#doc {
+  flex: 0 1 33vw; overflow: hidden; color: var(--dim);
+  font-size: min(1.62vh, 1.12vw); line-height: 1.5;
+  border-left: 1px solid rgba(159,232,196,.12); padding-left: 1.4em;
+}
+#doc h1 { margin: 0; font-size: 1.55em; font-weight: 600; color: var(--ink);
+          letter-spacing: .02em; text-shadow: 0 0 12px var(--glow); }
+#doc .sub { margin: .25em 0 0; font-size: .88em; color: #3f5a55; letter-spacing: .05em; }
+#doc h2 { margin: .95em 0 .2em; font-size: 1em; font-weight: 600; color: #4fe0a8; }
+#doc p { margin: 0 0 .35em; }
+#doc .eq { padding-left: 1em; color: var(--ink); }
+#doc b { font-weight: 400; }
+#doc code { color: #7fd8b8; }
+
+#err { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+       color: #8a8f98; background: rgba(5,6,10,.92); border: 1px solid rgba(255,212,121,.2);
+       border-radius: 6px; padding: 16px 20px; max-width: 60ch;
+       font: 13px/1.7 ui-monospace, monospace; white-space: pre-wrap; }
