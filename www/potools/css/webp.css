@@ -1,0 +1,21 @@
+/* ---------- GIF / 视频 / 图片 → WebP（其余控件样式与噪波 GIF 共用 style.css） ---------- */
+#tool-webp .stage{min-width:0; padding:24px}
+#tool-webp .wp-view{display:flex; align-items:center; justify-content:center; max-width:100%; max-height:100%}
+#tool-webp #wpView,#tool-webp #wpResult{
+  display:block; max-width:100%; max-height:80vh; height:auto;
+  image-rendering:auto;
+  border-radius:6px;
+  box-shadow:0 10px 40px rgba(0,0,0,.5);
+  background:
+    linear-gradient(45deg,#171b21 25%,transparent 25%,transparent 75%,#171b21 75%),
+    linear-gradient(45deg,#171b21 25%,transparent 25%,transparent 75%,#171b21 75%);
+  background-size:16px 16px;
+  background-position:0 0,8px 8px;
+}
+#tool-webp #wpView[hidden],#tool-webp #wpResult[hidden]{display:none}
+#wpInfo{white-space:pre-line}
+#wpFpsRow[hidden]{display:none}
+
+@media (max-width:700px){
+  #tool-webp .stage{padding:12px}
+}

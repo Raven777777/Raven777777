@@ -1,0 +1,8 @@
+/* 公共预览画布与缩放查看 */
+#preview{
+  display:block; max-width:100%; max-height:80vh; height:auto;
+  image-rendering:pixelated;
+}
+.zoom-target{transform-origin:0 0; user-select:none; touch-action:none}
+.zoom-target.zoomed{cursor:grab}
+.zoom-target.dragging{cursor:grabbing}

@@ -1,0 +1,61 @@
+/* ---------- SVG 安全框处理（其余控件样式与噪波 GIF 共用 style.css） ---------- */
+#svDrop{
+  border:1.5px dashed #3a444f; border-radius:10px; padding:22px 10px; text-align:center;
+  color:var(--dim); cursor:pointer; transition:.18s; font-size:12.5px; margin-bottom:16px;
+  background:#171b21; width:100%;
+}
+#svDrop:hover,#svDrop.over{border-color:var(--acc); color:var(--acc); background:#18222e}
+.sv-check{display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--dim); margin-bottom:13px; cursor:pointer}
+.sv-check input{accent-color:var(--acc)}
+.sv-paste label{display:block; font-size:12.5px; color:var(--dim); margin-bottom:6px}
+.sv-paste textarea{
+  width:100%; min-height:110px; margin-bottom:8px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12px;
+  padding:10px; border:1px solid var(--line); border-radius:8px; resize:vertical;
+  background:#12151a; color:var(--txt); outline:none;
+}
+.sv-paste textarea:focus{border-color:var(--acc)}
+
+#tool-svg main{display:block; padding:24px; overflow:auto}
+#svResults{display:grid; gap:16px; max-width:1000px; margin:0 auto}
+#svResults:empty::before{
+  content:''; display:block;
+}
+.sv-hidden-render{position:absolute; left:-99999px; top:0; visibility:hidden; pointer-events:none}
+
+.sv-card{background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+.sv-head{
+  display:flex; justify-content:space-between; align-items:center; gap:12px;
+  padding:10px 14px; border-bottom:1px solid var(--line); font-size:13px;
+}
+.sv-name{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.sv-actions{display:flex; gap:8px; flex-shrink:0}
+.sv-actions button{width:auto; padding:5px 11px; font-size:12px}
+.sv-body{display:grid; grid-template-columns:1fr 1fr}
+@media (max-width:640px){.sv-body{grid-template-columns:1fr}}
+.sv-pane{padding:18px; display:flex; flex-direction:column; align-items:center; gap:8px}
+.sv-pane + .sv-pane{border-left:1px solid var(--line)}
+@media (max-width:640px){.sv-pane + .sv-pane{border-left:none; border-top:1px solid var(--line)}}
+.sv-label{font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em}
+.sv-sim{
+  width:104px; height:104px; border-radius:12px; overflow:hidden;
+  background:linear-gradient(135deg,#eef2f7,#e2e8f0);
+  display:flex; align-items:center; justify-content:center; border:1px solid var(--line);
+}
+.sv-sim img{width:100%; height:100%; object-fit:contain; display:block}
+.sv-code{
+  border-top:1px solid var(--line); background:#0d1117; color:#e2e8f0;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:11px; line-height:1.6; padding:12px 14px;
+  max-height:150px; overflow:auto; white-space:pre-wrap; word-break:break-all;
+}
+.sv-toast{
+  position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px);
+  background:#1f2328; color:#fff; padding:10px 20px; border-radius:8px; font-size:14px;
+  opacity:0; pointer-events:none; transition:all .2s; z-index:999;
+}
+.sv-toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+@media (max-width:700px){
+  #tool-svg main{padding:12px}
+}
